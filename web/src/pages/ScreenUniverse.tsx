@@ -17,7 +17,7 @@ const useL = createT({
     hint: '扫码签到，你的身份卡片将实时点亮在现场大屏',
     solo: '待组队',
     modeWall: '矩阵墙',
-    modeLogo: '粒子图',
+    modeGlobe: '地球',
     shortcut: '按 V 切换视图 · F 全屏',
   },
   en: {
@@ -28,7 +28,7 @@ const useL = createT({
     hint: 'Scan to check in — your builder tile lights up live here',
     solo: 'Available',
     modeWall: 'Matrix',
-    modeLogo: 'Particles',
+    modeGlobe: 'Globe',
     shortcut: 'V switch view · F fullscreen',
   },
 });
@@ -37,7 +37,7 @@ export default function ScreenUniverse() {
   const t = useL();
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
-  const [mode, setMode] = useState<'wall' | 'logo'>('wall');
+  const [mode, setMode] = useState<'wall' | 'globe'>('globe');
   const [arrivals, setArrivals] = useState<PublicParticipant[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
@@ -64,11 +64,11 @@ export default function ScreenUniverse() {
   useEffect(load, [load]);
   useSSE({ participants: soon, teams: soon, draw: soon, redraw: soon, reset: () => { known.current = null; load(); }, reconnect: load });
 
-  // V key toggles between Keynote Builder Wall & TRAE Particle Constellation
+  // V key toggles between the WWDC Developer Globe & the Keynote Builder Wall
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'v' || e.key === 'V') setMode((m) => (m === 'wall' ? 'logo' : 'wall'));
+      if (e.key === 'v' || e.key === 'V') setMode((m) => (m === 'wall' ? 'globe' : 'wall'));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -111,7 +111,7 @@ export default function ScreenUniverse() {
       <div className="scr-glow" />
       <div className="scr-calico" />
 
-      {mode === 'logo' ? (
+      {mode === 'globe' ? (
         <UniverseCanvas people={people} teams={teams} mode="screen" />
       ) : (
         <main className="su-stage">
@@ -155,8 +155,8 @@ export default function ScreenUniverse() {
       )}
 
       <div className="su-mode">
-        <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'logo' : 'wall'))}>
-          {mode === 'wall' ? t('modeLogo') : t('modeWall')}
+        <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'globe' : 'wall'))}>
+          {mode === 'wall' ? t('modeGlobe') : t('modeWall')}
         </button>
         <span className="mono">{t('shortcut')}</span>
       </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i18n';
@@ -6,14 +6,21 @@ import { useMeLive } from '../live';
 import { throttle } from '../sse';
 import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from '../types';
 import { Icon, Loading, Sheet, TopBar, Triad, toast } from '../components/ui';
+import { UniverseCanvas } from '../universe/UniverseCanvas';
+import type { UniverseEngine } from '../universe/engine';
 import './universe-page.css';
 
 const useL = createT({
   zh: {
     eyebrow: 'BUILDER HUB',
     title: '选手大厅',
+    tabGlobe: '地球',
     tabBuilders: '选手',
     tabTeams: '队伍',
+    locateMe: '定位到我',
+    resetView: '重置视角',
+    zoomIn: '放大',
+    zoomOut: '缩小',
     searchPh: '搜索姓名、专业、技能或队名…',
     filterAll: '全部',
     filterOpen: '可邀请',
@@ -91,8 +98,13 @@ const useL = createT({
   en: {
     eyebrow: 'BUILDER HUB',
     title: 'Builders & Teams',
+    tabGlobe: 'Globe',
     tabBuilders: 'Builders',
     tabTeams: 'Teams',
+    locateMe: 'Locate me',
+    resetView: 'Reset view',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
     searchPh: 'Search name, major, skill, or team…',
     filterAll: 'All',
     filterOpen: 'Open to invite',
@@ -183,7 +195,7 @@ export default function Universe() {
   const loc = useLocation();
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
-  const [view, setView] = useState<'builders' | 'teams'>('builders');
+  const [view, setView] = useState<'globe' | 'builders' | 'teams'>('globe');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open'>('all');
   const [skillFilter, setSkillFilter] = useState<string>('');
   const [q, setQ] = useState('');
@@ -283,6 +295,31 @@ export default function Universe() {
 
   const sel = selected ? (people ?? []).find((p) => p.id === selected) ?? null : null;
 
+  /* ─── globe view wiring ─── */
+  const engineRef = useRef<UniverseEngine | null>(null);
+  const globeMatches = useMemo(() => {
+    if (!query || view !== 'globe') return null;
+    const out = new Set<string>();
+    for (const p of people ?? []) {
+      const hit = p.name.toLowerCase().includes(query)
+        || p.major.toLowerCase().includes(query)
+        || p.className.toLowerCase().includes(query)
+        || (p.teamName ?? '').toLowerCase().includes(query)
+        || p.skills.some((s) => s.toLowerCase().includes(query));
+      if (hit) out.add(p.id);
+    }
+    return out;
+  }, [people, query, view]);
+
+  // a fresh search swings the planet until the first hit faces the camera
+  const firstHit = globeMatches?.size ? [...globeMatches][0] : null;
+  useEffect(() => {
+    if (view === 'globe' && firstHit) engineRef.current?.focus(firstHit);
+  }, [view, firstHit]);
+  useEffect(() => {
+    if (view === 'globe') engineRef.current?.fit();
+  }, [view]);
+
   const run = async (fn: () => Promise<unknown>, okMsg?: string) => {
     if (busy) return false;
     setBusy(true);
@@ -341,13 +378,82 @@ export default function Universe() {
   }
 
   return (
-    <div className="page hub">
+    <div className="page hub" data-view={view}>
       <TopBar to="/universe">
         <span className="hub-phase mono" data-live={phase === 'draw' || phase === 'build' || phase === 'teaming'}>
           <i />{tc(`phase.${phase}`)}
         </span>
       </TopBar>
 
+      {view === 'globe' ? (
+        <main className="hub-globe">
+          <UniverseCanvas
+            people={people}
+            teams={teams}
+            meId={meId}
+            mode="interactive"
+            selected={selected}
+            matches={globeMatches}
+            meLabel={t('thisIsYou')}
+            onSelect={(id) => setSelected(id)}
+            engineRef={engineRef}
+          />
+
+          {/* floating command bar: view switcher + search */}
+          <div className="hub-globe-bar">
+            <div className="hub-seg" role="tablist">
+              <button type="button" role="tab" aria-selected="true">
+                <Icon name="globe" size={14} />{t('tabGlobe')}
+              </button>
+              <button type="button" role="tab" aria-selected="false" onClick={() => setView('builders')}>
+                <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" onClick={() => setView('teams')}>
+                <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
+              </button>
+            </div>
+            <div className="hub-search">
+              <Icon name="search" size={16} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
+              {q && (
+                <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {offline && <p className="notice notice-warm hub-globe-offline">{tc('common.offline')}</p>}
+
+          {invitesIn.length > 0 && (
+            <button type="button" className="hub-globe-invite" onClick={() => setPanel(true)}>
+              <span className="hub-pulse" />
+              <strong>{t('invitesBanner', { n: invitesIn.length })}</strong>
+              <Icon name="arrow" size={14} />
+            </button>
+          )}
+
+          {/* right rail: locate me / reset / zoom */}
+          <div className="hub-globe-rail">
+            <button type="button" disabled={!meId} aria-label={t('locateMe')} title={t('locateMe')}
+              onClick={() => meId && engineRef.current?.focus(meId)}>
+              <Icon name="target" size={17} />
+            </button>
+            <button type="button" aria-label={t('resetView')} title={t('resetView')}
+              onClick={() => engineRef.current?.fit()}>
+              <Icon name="replay" size={17} />
+            </button>
+            <button type="button" aria-label={t('zoomIn')} title={t('zoomIn')}
+              onClick={() => engineRef.current?.zoomBy(1.28)}>
+              <Icon name="plus" size={17} />
+            </button>
+            <button type="button" aria-label={t('zoomOut')} title={t('zoomOut')}
+              onClick={() => engineRef.current?.zoomBy(0.78)}>
+              <Icon name="minus" size={17} />
+            </button>
+          </div>
+        </main>
+      ) : (
       <main className="hub-main">
         {/* Hero Header + Stats + View Switch */}
         <section className="hub-hero">
@@ -390,6 +496,9 @@ export default function Universe() {
         <section className="hub-bar">
           <div className="hub-bar-top">
             <div className="hub-seg" role="tablist">
+              <button type="button" role="tab" aria-selected="false" onClick={() => setView('globe')}>
+                <Icon name="globe" size={14} />{t('tabGlobe')}
+              </button>
               <button type="button" role="tab" aria-selected={view === 'builders'} onClick={() => setView('builders')}>
                 <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
               </button>
@@ -559,6 +668,7 @@ export default function Universe() {
           </div>
         )}
       </main>
+      )}
 
       {/* Floating Command Dock */}
       <footer className="hub-dock">
