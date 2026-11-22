@@ -1,12 +1,31 @@
-.uni-stage { position: absolute; inset: 0; overflow: hidden; background: var(--night-0); contain: strict; }
+.uni-stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg-0); contain: strict; }
 .uni-nebula {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute; inset: -20%;
+  pointer-events: none;
   background:
-    radial-gradient(60% 50% at 50% 46%, rgba(44, 74, 154, 0.3), transparent 70%),
-    radial-gradient(40% 36% at 78% 20%, rgba(70, 92, 190, 0.14), transparent 70%),
-    radial-gradient(46% 40% at 14% 84%, rgba(36, 58, 132, 0.2), transparent 70%);
+    radial-gradient(46% 34% at 50% 40%, rgba(50, 240, 140, 0.05), transparent 70%),
+    radial-gradient(38% 30% at 24% 62%, rgba(16, 185, 129, 0.04), transparent 70%),
+    radial-gradient(32% 26% at 76% 26%, rgba(56, 189, 248, 0.03), transparent 70%),
+    radial-gradient(120% 90% at 50% 118%, rgba(50, 240, 140, 0.04), transparent 55%);
+}
+/* engineering dot grid, fading out toward the horizon */
+.uni-grid {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  background-image: var(--calico);
+  background-size: 32px 32px;
+  opacity: 0.05;
+  -webkit-mask-image: radial-gradient(85% 85% at 50% 45%, #000, transparent 78%);
+  mask-image: radial-gradient(85% 85% at 50% 45%, #000, transparent 78%);
 }
 .uni-stars { position: absolute; pointer-events: none; will-change: transform; }
-.uni-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.uni-canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none; -webkit-user-select: none;
+}
 .uni-canvas:active { cursor: grabbing; }
 .uni-stage[data-mode="screen"] .uni-canvas { cursor: none; }

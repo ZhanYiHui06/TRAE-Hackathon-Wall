@@ -239,7 +239,7 @@ export default function Universe() {
             <LangToggle />
           </div>
         </div>
-        <GlowBorder className="up-search-glow">
+        <GlowBorder className="up-search-glow" radius={12}>
           <div className="up-search">
             <Icon name="search" size={18} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search"
@@ -463,7 +463,7 @@ function TeamPanel(props: {
             </>
           ) : (
             <div className="tp-row">
-              {props.drawOpen && <Link to="/draw" className="btn btn-warm" style={{ flex: 1 }}>{isCaptain ? t('goDraw') : t('waitDraw')}</Link>}
+              {props.drawOpen && <Link to="/draw" className="btn btn-primary" style={{ flex: 1 }}>{isCaptain ? t('goDraw') : t('waitDraw')}</Link>}
               <button type="button" className="btn btn-danger" disabled={busy}
                 onClick={async () => { if (!confirmLeave) { setConfirmLeave(true); return; } if (await props.onLeave()) setConfirmLeave(false); }}>
                 {confirmLeave ? (soloCaptain ? t('leaveSoloConfirm') : t('leaveConfirm')) : soloCaptain ? t('dissolve') : t('leave')}

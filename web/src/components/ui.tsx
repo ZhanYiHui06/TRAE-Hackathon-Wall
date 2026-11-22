@@ -34,10 +34,16 @@ export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: numb
 
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="6.2" fill="#f1ecdf" />
-      <ellipse cx="16" cy="16" rx="13" ry="4.6" fill="none" stroke="#8eaaf5" strokeWidth="1.4" transform="rotate(-24 16 16)" />
-      <circle cx="27.4" cy="10.6" r="1.7" fill="#ebbb78" />
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 70 50" aria-hidden="true">
+      {/* the TRAE mark: a pixel frame with a stepped notch and two diamond eyes */}
+      <g fill="#32f08c">
+        <rect x="0" y="0" width="70" height="9.5" rx="1.5" />
+        <rect x="0" y="9.5" width="9.5" height="31" rx="1.5" />
+        <rect x="60.5" y="9.5" width="9.5" height="40.5" rx="1.5" />
+        <rect x="9.5" y="40.5" width="51" height="9.5" rx="1.5" />
+        <path d="M27.5 17.4 35.1 25 27.5 32.6 19.9 25Z" />
+        <path d="M47.2 17.4 54.8 25 47.2 32.6 39.6 25Z" />
+      </g>
     </svg>
   );
 }

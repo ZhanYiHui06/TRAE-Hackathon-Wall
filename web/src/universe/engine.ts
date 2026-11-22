@@ -52,18 +52,19 @@ type Group = { teamId: string; ids: string[]; drawn: boolean; cx: number; cy: nu
 const TAU = Math.PI * 2;
 const ORBIT_R = 17;
 const IGNITE_MS = 1100;
-const IVORY = '241,236,223';
-const WARM = '235,187,120';
-const INDIGO = '142,170,245';
+const WHITE = '250,250,250';
+const GREEN = '50,240,140';
+const ZINC = '161,161,170';
+const CYAN = '125,211,252';
 
 /** zoom ratio (scale / fit scale) over which a person crossfades from star to planet */
 const STAR_Z0 = 1.3, STAR_Z1 = 2.3;
 /** how much a star at depth 1 lags the camera when panning (parallax) */
 const PARALLAX = 0.09;
-// placeholder star tints: ivory, blue-white, lavender, a whisper of teal
-const GCOL: [number, number, number][] = [[241, 236, 223], [196, 212, 255], [182, 168, 250], [150, 220, 206]];
-// people-star tints: warm white, pale gold, blue-white, faint rose
-const PCOL: [number, number, number][] = [[255, 240, 218], [255, 218, 164], [204, 222, 255], [255, 208, 222]];
+// placeholder star tints: cold white, zinc grey, a whisper of TRAE green, cold cyan
+const GCOL: [number, number, number][] = [[250, 250, 250], [161, 161, 170], [110, 231, 183], [147, 197, 253]];
+// people-star tints: bright TRAE green, pure white, mint, pale jade — checked-in nodes read as lit chips
+const PCOL: [number, number, number][] = [[50, 240, 140], [250, 250, 250], [110, 231, 183], [190, 245, 222]];
 const ALPHA_LEVELS = 12;     // star alphas are quantised (sqrt-spaced) so each tint/level is one batched fill
 
 /* ───────── the mark, in a 7 × 5 cell grid ───────── */
@@ -83,16 +84,14 @@ function inLogo(wx: number, wy: number, inset = 0): boolean {
   return true;
 }
 
-// Curated planet palette: families of three related tones [hue, saturation, lightness].
-// Teammates share a family; the variant comes from the person.
+// Curated node palette: families of three related RGB tones, all in the cool
+// green / mint / ice-blue / silver range. Teammates share a family; the variant comes from the person.
 const FAMILIES: [number, number, number][][] = [
-  [[226, 52, 62], [218, 44, 54], [234, 42, 70]],   // indigo
-  [[202, 42, 56], [190, 36, 54], [208, 32, 66]],   // calico blue
-  [[42, 34, 78], [36, 42, 70], [48, 26, 84]],      // ivory / sand
-  [[18, 46, 62], [12, 40, 56], [26, 50, 68]],      // terracotta
-  [[338, 30, 66], [322, 24, 64], [348, 34, 70]],   // rose
-  [[152, 22, 60], [166, 24, 56], [140, 18, 66]],   // sage
-  [[262, 32, 70], [250, 36, 66], [272, 26, 72]],   // lilac
+  [[50, 240, 140], [16, 185, 129], [110, 231, 183]],   // TRAE green / emerald / mint
+  [[125, 211, 252], [56, 189, 248], [186, 230, 253]],  // frost cyan / ice blue
+  [[226, 232, 240], [148, 163, 184], [250, 250, 250]], // silver / zinc
+  [[167, 243, 208], [52, 211, 153], [209, 250, 229]],  // pale jade
+  [[103, 232, 249], [34, 211, 238], [224, 249, 255]],  // glacial cyan
 ];
 
 export function hash32(s: string): number {
@@ -191,134 +190,90 @@ function flowDir(x: number, y: number, eye: boolean): [number, number] {
 const SPRITE_SPAN = 2.3; // sprite half-size in planet radii (room for glow and rings)
 
 /**
- * One refined little world: sphere shading from a single light (upper left), soft terminator,
- * darker limb, thin atmospheric rim, and a quiet surface (gas bands / speckled rock / ice).
- * `R` is the radius in sprite pixels; detail is dropped when the sprite is tiny.
+ * One precise energy node in the Vercel / Linear idiom: a dark glass core with a crisp family-tinted
+ * rim, a hairline inner circuit ring with micro contacts, one or two thin concentric orbit lines,
+ * and a soft glow hugging the limb. `R` is the radius in sprite pixels; detail is dropped when tiny.
  */
 function paintPlanet(id: string, family: number, R: number): HTMLCanvasElement {
   const rand = rng(hash32(id));
   const fam = FAMILIES[family];
-  const [h0, s0, l0] = fam[Math.floor(rand() * fam.length)];
-  const hue = h0 + (rand() - 0.5) * 8, sat = s0, lit = l0;
-  const kind = rand() < 0.45 ? 'gas' : rand() < 0.55 ? 'rock' : 'ice';
-  const ringed = rand() < 0.2;
-  const tilt = (rand() - 0.5) * 0.9;
+  const [cr, cg, cb] = fam[Math.floor(rand() * fam.length)];
   const detail = R >= 14;
   const half = Math.ceil(R * SPRITE_SPAN);
   const c = document.createElement('canvas');
   c.width = c.height = half * 2;
   const g = c.getContext('2d')!;
   g.translate(half, half);
-  const hsl = (dh: number, ds: number, dl: number, a = 1) =>
-    `hsla(${hue + dh},${clamp(sat + ds, 0, 100)}%,${clamp(lit + dl, 0, 100)}%,${a})`;
+  const tint = (a: number) => `rgba(${cr},${cg},${cb},${a})`;
 
-  // atmosphere: a soft halo hugging the limb
-  const halo = g.createRadialGradient(0, 0, R * 0.94, 0, 0, R * 1.36);
-  halo.addColorStop(0, hsl(0, 10, 12, 0.26));
-  halo.addColorStop(1, hsl(0, 10, 12, 0));
+  // halo: a soft family-tinted glow around the node
+  const halo = g.createRadialGradient(0, 0, R * 0.9, 0, 0, R * 1.9);
+  halo.addColorStop(0, tint(0.22));
+  halo.addColorStop(0.55, tint(0.07));
+  halo.addColorStop(1, tint(0));
   g.fillStyle = halo;
-  g.beginPath(); g.arc(0, 0, R * 1.36, 0, TAU); g.fill();
+  g.beginPath(); g.arc(0, 0, R * 1.9, 0, TAU); g.fill();
 
-  const ring = (front: boolean) => {
-    if (!ringed) return;
-    g.save();
-    g.rotate(-0.38 + tilt * 0.3);
-    g.scale(1, 0.3);
-    for (const [rr, w, a] of [[1.62, 0.1, 0.5], [1.86, 0.045, 0.3]] as const) {
-      g.strokeStyle = hsl(14, -12, 22, a);
-      g.lineWidth = Math.max(0.8, R * w);
-      g.beginPath();
-      g.arc(0, 0, R * rr, front ? 0 : Math.PI, front ? Math.PI : TAU);
-      g.stroke();
-    }
-    g.restore();
-  };
-  ring(false);
+  // orbit lines: one or two thin concentric tracks, with a tiny satellite contact on the outer one
+  const orbits = detail && rand() < 0.55 ? 2 : 1;
+  for (let k = 0; k < orbits; k++) {
+    const rr = R * (1.45 + k * 0.3);
+    g.strokeStyle = tint(k === 0 ? 0.3 : 0.16);
+    g.lineWidth = Math.max(0.6, R * 0.022);
+    g.beginPath(); g.arc(0, 0, rr, 0, TAU); g.stroke();
+  }
+  if (detail) {
+    const a = rand() * TAU, rr = R * (orbits === 2 ? 1.75 : 1.45);
+    g.fillStyle = tint(0.85);
+    g.beginPath(); g.arc(Math.cos(a) * rr, Math.sin(a) * rr, Math.max(0.9, R * 0.05), 0, TAU); g.fill();
+  }
+
+  // dark glass core
+  const core = g.createRadialGradient(-R * 0.34, -R * 0.4, R * 0.08, 0, 0, R);
+  core.addColorStop(0, '#1b1e24');
+  core.addColorStop(0.62, '#0e1013');
+  core.addColorStop(1, '#060708');
+  g.fillStyle = core;
+  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
 
   g.save();
   g.beginPath(); g.arc(0, 0, R, 0, TAU); g.clip();
-  // base tone
-  g.fillStyle = hsl(0, 0, kind === 'ice' ? 8 : 0);
+  // specular sweep, upper left — cold white, tight
+  const spec = g.createRadialGradient(-R * 0.38, -R * 0.44, 0, -R * 0.38, -R * 0.44, R * 1.1);
+  spec.addColorStop(0, 'rgba(255,255,255,0.34)');
+  spec.addColorStop(0.4, 'rgba(255,255,255,0.07)');
+  spec.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = spec;
   g.fillRect(-R, -R, R * 2, R * 2);
-
-  // surface
-  g.save();
-  g.rotate(tilt);
-  if (kind === 'gas') {
-    const n = detail ? 7 + Math.floor(rand() * 4) : 4;
-    let y = -R;
+  // faint family bounce, lower right
+  const bounce = g.createRadialGradient(R * 0.42, R * 0.5, 0, R * 0.4, R * 0.5, R * 1.15);
+  bounce.addColorStop(0, tint(0.2));
+  bounce.addColorStop(1, tint(0));
+  g.fillStyle = bounce;
+  g.fillRect(-R, -R, R * 2, R * 2);
+  // inner circuit ring + micro contacts
+  if (detail) {
+    g.strokeStyle = tint(0.2);
+    g.lineWidth = Math.max(0.6, R * 0.02);
+    g.beginPath(); g.arc(0, 0, R * 0.58, 0, TAU); g.stroke();
+    const n = 3 + Math.floor(rand() * 3), off = rand() * TAU;
+    g.fillStyle = tint(0.75);
     for (let i = 0; i < n; i++) {
-      const hgt = (R * 2 / n) * (0.6 + rand() * 0.9);
-      g.fillStyle = rand() > 0.5 ? hsl(10, 4, 12, 0.1 + rand() * 0.16) : hsl(-12, 6, -16, 0.1 + rand() * 0.18);
-      g.beginPath(); g.ellipse(0, y + hgt / 2, R * 1.2, hgt / 2, 0, 0, TAU); g.fill();
-      y += hgt * 0.9;
+      const a = off + (i * TAU) / n;
+      g.beginPath(); g.arc(Math.cos(a) * R * 0.58, Math.sin(a) * R * 0.58, Math.max(0.7, R * 0.045), 0, TAU); g.fill();
     }
-    if (detail) { // one quiet storm
-      g.fillStyle = hsl(18, 8, 16, 0.22);
-      g.beginPath(); g.ellipse((rand() - 0.5) * R * 0.9, (rand() - 0.2) * R * 0.6, R * 0.2, R * 0.1, 0, 0, TAU); g.fill();
-    }
-  } else if (kind === 'rock') {
-    const n = detail ? 46 : 12;
-    for (let i = 0; i < n; i++) {
-      const a = rand() * TAU, d = Math.sqrt(rand()) * R;
-      g.fillStyle = rand() > 0.45 ? hsl(-8, -6, -20, 0.1 + rand() * 0.12) : hsl(8, 0, 14, 0.08 + rand() * 0.1);
-      g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, R * (0.04 + rand() * 0.14), 0, TAU); g.fill();
-    }
-    if (detail) for (let i = 0; i < 3; i++) { // shallow craters: dark bowl, lit far rim
-      const a = rand() * TAU, d = Math.sqrt(rand()) * R * 0.7, cr = R * (0.08 + rand() * 0.1);
-      const x = Math.cos(a) * d, y = Math.sin(a) * d;
-      g.fillStyle = hsl(-6, -4, -24, 0.26);
-      g.beginPath(); g.arc(x, y, cr, 0, TAU); g.fill();
-      g.strokeStyle = hsl(6, 0, 18, 0.22); g.lineWidth = Math.max(0.6, R * 0.025);
-      g.beginPath(); g.arc(x, y, cr, 0.2, 2.2); g.stroke();
-    }
-  } else {
-    // ice: pale swirls and a polar cap
-    g.lineCap = 'round';
-    const n = detail ? 6 : 3;
-    for (let i = 0; i < n; i++) {
-      g.strokeStyle = rand() > 0.4 ? `rgba(255,255,255,${0.1 + rand() * 0.12})` : hsl(-10, 10, -18, 0.12);
-      g.lineWidth = R * (0.06 + rand() * 0.12);
-      const y = (rand() - 0.5) * R * 1.6;
-      g.beginPath(); g.ellipse((rand() - 0.5) * R * 0.5, y, R * (0.6 + rand() * 0.6), R * (0.1 + rand() * 0.16), 0, rand() * 3, 3 + rand() * 3); g.stroke();
-    }
-    g.fillStyle = 'rgba(255,255,255,0.26)';
-    g.beginPath(); g.ellipse(0, -R * 0.94, R * 0.62, R * 0.24, 0, 0, TAU); g.fill();
   }
   g.restore();
 
-  // light: broad soft highlight on the lit hemisphere
-  const lx = -R * 0.42, ly = -R * 0.48;
-  const lightG = g.createRadialGradient(lx, ly, 0, lx, ly, R * 1.25);
-  lightG.addColorStop(0, 'rgba(255,250,240,0.5)');
-  lightG.addColorStop(0.3, 'rgba(255,250,240,0.14)');
-  lightG.addColorStop(1, 'rgba(255,250,240,0)');
-  g.fillStyle = lightG;
-  g.fillRect(-R, -R, R * 2, R * 2);
-  // shadow: soft terminator sweeping to a dark far side
-  const shade = g.createRadialGradient(lx * 1.05, ly * 1.05, R * 0.5, lx * 0.5, ly * 0.5, R * 1.7);
-  shade.addColorStop(0, 'rgba(6,8,22,0)');
-  shade.addColorStop(0.5, 'rgba(6,8,22,0.58)');
-  shade.addColorStop(1, 'rgba(6,8,22,0.95)');
-  g.fillStyle = shade;
-  g.fillRect(-R, -R, R * 2, R * 2);
-  // limb darkening
-  const limb = g.createRadialGradient(0, 0, R * 0.72, 0, 0, R);
-  limb.addColorStop(0, 'rgba(6,8,22,0)');
-  limb.addColorStop(1, 'rgba(6,8,22,0.34)');
-  g.fillStyle = limb;
-  g.fillRect(-R, -R, R * 2, R * 2);
-  g.restore();
-
-  // thin atmospheric rim on the lit edge
-  const rim = g.createLinearGradient(-R, -R, R * 0.4, R * 0.4);
-  rim.addColorStop(0, hsl(0, 14, 26, 0.75));
-  rim.addColorStop(1, hsl(0, 14, 26, 0));
+  // crisp rim: bright family edge, slightly hotter on the lit side
+  const rim = g.createLinearGradient(-R, -R, R * 0.5, R * 0.5);
+  rim.addColorStop(0, tint(0.95));
+  rim.addColorStop(0.55, tint(0.55));
+  rim.addColorStop(1, tint(0.28));
   g.strokeStyle = rim;
-  g.lineWidth = Math.max(0.7, R * 0.045);
-  g.beginPath(); g.arc(0, 0, R - g.lineWidth * 0.4, 0, TAU); g.stroke();
+  g.lineWidth = Math.max(0.9, R * 0.06);
+  g.beginPath(); g.arc(0, 0, R - g.lineWidth * 0.5, 0, TAU); g.stroke();
 
-  ring(true);
   return c;
 }
 
@@ -335,7 +290,7 @@ function makeLabel(text: string, px: number, dpr: number, color: string, bold: b
   g.font = font;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.shadowColor = 'rgba(4,6,16,0.95)';
+  g.shadowColor = 'rgba(2,3,4,0.95)';
   g.shadowBlur = 4;
   g.fillStyle = color;
   g.fillText(text, w / 2, h / 2);
@@ -374,7 +329,7 @@ function paintNebula(): HTMLCanvasElement {
   g.globalCompositeOperation = 'lighter';
   const o = NEB_MARGIN * px;
   const rand = rng(31337);
-  const stops: [number, number, number][] = [[92, 122, 236], [140, 108, 232], [84, 132, 230], [74, 168, 186]];
+  const stops: [number, number, number][] = [[50, 240, 140], [16, 185, 129], [45, 212, 191], [56, 189, 248]];
   const tint = (u: number): [number, number, number] => {
     const f = (((u % 1) + 1) % 1) * stops.length, i = Math.floor(f), k = f - i;
     const e = k * k * (3 - 2 * k), A = stops[i], B = stops[(i + 1) % stops.length];
@@ -923,7 +878,7 @@ export class UniverseEngine {
       const big = rand() > 0.95;
       const r = big ? 0.9 + rand() * 0.6 : 0.3 + rand() * 0.5;
       const a = big ? 0.5 : 0.1 + rand() * 0.26;
-      g.fillStyle = rand() > 0.8 ? `rgba(${INDIGO},${a})` : `rgba(${IVORY},${a})`;
+      g.fillStyle = rand() > 0.8 ? `rgba(${GREEN},${a})` : `rgba(${WHITE},${a})`;
       g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     }
   }
@@ -1142,7 +1097,7 @@ export class UniverseEngine {
       for (const g of this.groups) {
         const dimmed = this.matches ? !g.ids.some((id) => this.matches!.has(id)) : false;
         const mine = this.meId ? g.ids.includes(this.meId) : false;
-        const base = g.drawn ? WARM : INDIGO;
+        const base = g.drawn ? GREEN : ZINC;
         const alpha = (mine ? 0.6 : 0.3) * (dimmed ? 0.25 : 1) * orbitA;
         ctx.lineWidth = mine ? 1.4 : 1;
         const cx = ox + g.cx * s, cy = oy + g.cy * s;
@@ -1151,8 +1106,17 @@ export class UniverseEngine {
         if (g.ids.length > 1) {
           ctx.beginPath(); ctx.arc(cx, cy, orbitR * s, 0, TAU); ctx.stroke();
           const a = this.nodes.get(g.ids[0])!, b = this.nodes.get(g.ids[1])!;
-          ctx.strokeStyle = `rgba(${base},${alpha * 0.55})`;
+          const link = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy);
+          link.addColorStop(0, `rgba(${base},${alpha * 0.15})`);
+          link.addColorStop(0.5, `rgba(${base},${alpha * 0.75})`);
+          link.addColorStop(1, `rgba(${base},${alpha * 0.15})`);
+          ctx.strokeStyle = link;
           ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+          // drawn teams carry a faint green badge at their shared centre
+          if (g.drawn) {
+            ctx.fillStyle = `rgba(${GREEN},${alpha * 0.9})`;
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.4, 2 * s), 0, TAU); ctx.fill();
+          }
         } else {
           // a solo team: its orbit is drawn with an empty seat circling — room for one more
           const n = this.nodes.get(g.ids[0])!;
@@ -1163,7 +1127,7 @@ export class UniverseEngine {
           ctx.setLineDash([]);
           const a = g.phase + this.t * g.speed;
           ctx.beginPath(); ctx.arc(n.sx + Math.cos(a) * rr, n.sy + Math.sin(a) * rr, Math.max(1.6, 2.4 * s), 0, TAU);
-          ctx.fillStyle = '#0b1022'; ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0b0c0e'; ctx.fill(); ctx.stroke();
         }
       }
     }
@@ -1174,7 +1138,7 @@ export class UniverseEngine {
       for (const p of this.pulses) {
         const e = easeOutCubic((now - p.t0) / IGNITE_MS);
         const sx = ox + p.x * s, sy = oy + p.y * s;
-        const col = p.warm ? WARM : IVORY;
+        const col = p.warm ? GREEN : WHITE;
         const glowR = (18 + e * 44) * Math.max(0.7, s);
         const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
         glow.addColorStop(0, `rgba(${col},${0.55 * (1 - e)})`);
@@ -1233,11 +1197,11 @@ export class UniverseEngine {
       ctx.strokeStyle = `rgba(${color},${alpha})`; ctx.lineWidth = width;
       ctx.beginPath(); ctx.arc(n.sx, n.sy, this.bodyR(n, s, P) + gap, 0, TAU); ctx.stroke();
     };
-    if (this.matches) for (const id of this.matches) { const n = this.nodes.get(id); if (n) ring(n, INDIGO, 0.6 + 0.35 * pulse, 5 + pulse * 2, 1.5); }
+    if (this.matches) for (const id of this.matches) { const n = this.nodes.get(id); if (n) ring(n, CYAN, 0.6 + 0.35 * pulse, 5 + pulse * 2, 1.5); }
     const me = this.meId ? this.nodes.get(this.meId) : null;
-    if (me && now >= me.born) { ring(me, WARM, 0.95, 4.5, 1.6); ring(me, WARM, 0.22 + 0.2 * pulse, 8 + pulse * 3, 1); }
+    if (me && now >= me.born) { ring(me, GREEN, 0.95, 4.5, 1.6); ring(me, GREEN, 0.22 + 0.2 * pulse, 8 + pulse * 3, 1); }
     const sel = this.selected ? this.nodes.get(this.selected) : null;
-    if (sel) ring(sel, IVORY, 0.95, 7, 1.5);
+    if (sel) ring(sel, WHITE, 0.95, 7, 1.5);
 
     // labels: pre-rendered sprites, drawn unscaled, with greedy collision culling.
     // From afar only "me" and search hits are named; names appear as the planets become spheres.
@@ -1261,7 +1225,7 @@ export class UniverseEngine {
       const text = isMe && this.opts.meLabel ? `${n.p.name} · ${this.opts.meLabel}` : n.p.name;
       const key = `${text}|${fontPx}|${isMe}|${dpr}`;
       if (n.labelKey !== key || !n.label) {
-        n.label = makeLabel(text, fontPx, dpr, isMe ? `rgb(${WARM})` : `rgba(${IVORY},0.92)`, isMe || screen);
+        n.label = makeLabel(text, fontPx, dpr, isMe ? `rgb(${GREEN})` : `rgba(${WHITE},0.92)`, isMe || screen);
         n.labelKey = key;
       }
       const lw = n.label.width / dpr, lh = n.label.height / dpr;

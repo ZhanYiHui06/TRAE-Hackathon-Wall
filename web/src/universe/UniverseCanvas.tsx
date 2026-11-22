@@ -45,7 +45,8 @@ export function UniverseCanvas(props: Props) {
 
   return (
     <div className="uni-stage" data-mode={props.mode}>
-      <div className="uni-nebula" />
+      <div className="uni-nebula" aria-hidden="true" />
+      <div className="uni-grid" aria-hidden="true" />
       <canvas ref={stars} className="uni-stars" aria-hidden="true" />
       <canvas ref={canvas} className="uni-canvas" />
     </div>

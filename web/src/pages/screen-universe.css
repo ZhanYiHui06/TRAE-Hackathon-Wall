@@ -1,17 +1,67 @@
-.su-vignette { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(7, 10, 24, 0.85), transparent 20%, transparent 82%, rgba(7, 10, 24, 0.8)); }
-.su-teams { font-size: 2vh; color: var(--ivory-3); margin-top: 0.4vh; }
+/* Screen universe overlays: dark-glass arrival toast, feathered vignette, quiet hint. */
+
+.su-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 45%, transparent 62%, rgba(5, 5, 6, 0.55) 100%);
+}
+
+/* new check-in call-out: a dark glass notice with a TRAE green edge */
 .su-arrive {
-  position: absolute; left: 50%; bottom: 6vh; z-index: 4; transform: translateX(-50%);
-  display: flex; align-items: baseline; gap: 1.6vh; max-width: 84vw; white-space: nowrap;
-  padding: 1.6vh 3.2vh; border-radius: 99vh; border: 1px solid rgba(235, 187, 120, 0.5); background: rgba(11, 16, 34, 0.92);
-  animation: su-in 2.6s var(--ease-out) both;
+  position: absolute;
+  left: 50%;
+  bottom: 9vh;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  max-width: min(720px, 86vw);
+  padding: 14px 22px 14px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: rgba(17, 18, 22, 0.82);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px rgba(0, 0, 0, 0.5);
+  animation: su-arrive-in 2.6s var(--ease-out) both;
+  overflow: hidden;
 }
-.su-arrive-k { font-size: 2vh; letter-spacing: 0.14em; text-transform: uppercase; color: var(--warm); }
-.su-arrive strong { font-size: 4vh; font-weight: 650; }
-.su-arrive-m { font-size: 2.2vh; color: var(--ivory-2); overflow: hidden; text-overflow: ellipsis; }
-@keyframes su-in {
-  0% { opacity: 0; transform: translate3d(-50%, 3vh, 0); }
-  12%, 86% { opacity: 1; transform: translate3d(-50%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(-50%, -1vh, 0); }
+.su-arrive::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: linear-gradient(to bottom, var(--green), var(--green-deep));
+  box-shadow: 0 0 14px rgba(50, 240, 140, 0.5);
 }
-.su-hint { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 3.4vh; color: var(--ivory-3); }
+.su-arrive-k {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.su-arrive strong { font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.su-arrive-m { font-size: 14px; color: var(--tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes su-arrive-in {
+  0% { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.97); }
+  8%, 86% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.99); }
+}
+
+.su-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12vh;
+  transform: translateX(-50%);
+  font-size: 18px;
+  color: var(--tx-3);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  animation: fade-in var(--d-4) both;
+}
+
+.su-teams { margin-top: 4px; font-size: 15px; color: var(--green); font-weight: 600; }

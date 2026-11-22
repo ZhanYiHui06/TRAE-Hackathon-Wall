@@ -98,7 +98,7 @@ async function compressImage(file: File): Promise<Compressed> {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#0b1022'; // flatten transparency (jpeg fallback has no alpha)
+  g.fillStyle = '#0b0c0e'; // flatten transparency (jpeg fallback has no alpha)
   g.fillRect(0, 0, w, h);
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, w, h);

@@ -9,7 +9,7 @@
   --glow-turn: 3.6s;      /* base revolution */
   --glow-boost: 9s;       /* extra spin layered on while focused → ≈2.6s per turn */
   --glow-blur: 8px;
-  --glow-colors: #5f8dff, #8a72ff, #c070ee, #ef7dbd, #f59d76, #e9b878, #7c9cff, #5f8dff;
+  --glow-colors: #32f08c, #6ee7b7, #10b981, rgba(50, 240, 140, 0.15), #32f08c;
   position: relative;
   isolation: isolate;
   border-radius: var(--glow-r);
