@@ -1,0 +1,17 @@
+.su-vignette { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgba(7, 10, 24, 0.85), transparent 20%, transparent 82%, rgba(7, 10, 24, 0.8)); }
+.su-teams { font-size: 2vh; color: var(--ivory-3); margin-top: 0.4vh; }
+.su-arrive {
+  position: absolute; left: 50%; bottom: 6vh; z-index: 4; transform: translateX(-50%);
+  display: flex; align-items: baseline; gap: 1.6vh; max-width: 84vw; white-space: nowrap;
+  padding: 1.6vh 3.2vh; border-radius: 99vh; border: 1px solid rgba(235, 187, 120, 0.5); background: rgba(11, 16, 34, 0.92);
+  animation: su-in 2.6s var(--ease-out) both;
+}
+.su-arrive-k { font-size: 2vh; letter-spacing: 0.14em; text-transform: uppercase; color: var(--warm); }
+.su-arrive strong { font-size: 4vh; font-weight: 650; }
+.su-arrive-m { font-size: 2.2vh; color: var(--ivory-2); overflow: hidden; text-overflow: ellipsis; }
+@keyframes su-in {
+  0% { opacity: 0; transform: translate3d(-50%, 3vh, 0); }
+  12%, 86% { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-50%, -1vh, 0); }
+}
+.su-hint { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 3.4vh; color: var(--ivory-3); }

@@ -1,0 +1,41 @@
+.dr-wrap { display: flex; flex-direction: column; align-items: center; flex: 1; }
+.dr-head { text-align: center; padding: 0 0 4px; }
+.dr-head .eyebrow { display: none; }
+.dr-head h1 { font-size: 20px; }
+.dr-team { margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--ivory); }
+.dr-team span { font-weight: 400; color: var(--ivory-3); }
+.dr-empty { width: 100%; display: grid; gap: 16px; margin-top: 20px; }
+.dr-actions { width: 100%; margin-top: 14px; display: grid; gap: 8px; position: sticky; bottom: 0; padding: 10px 0 calc(12px + var(--safe-b)); background: linear-gradient(to top, var(--night-0) 70%, transparent); z-index: 3; }
+.dr-wrap { padding-bottom: 0; }
+.dr-hint { text-align: center; font-size: 13px; color: var(--ivory-3); }
+.dr-going { letter-spacing: 0.08em; animation: dr-breathe 1.6s ease-in-out infinite alternate; }
+@keyframes dr-breathe { from { opacity: 0.45; } to { opacity: 1; } }
+.dr-go { position: relative; }
+.dr-done { display: grid; gap: 12px; animation: pop-in var(--d-4) var(--ease-out) both; }
+.dr-done .lead { text-align: center; }
+.dr-done-row { display: flex; gap: 10px; }
+
+/* ───────── desktop (≥1024px): ceremony left, keywords + actions right, one screen ─────────
+   The ceremony's own wrapper is `display: contents`, so its stage and rows join this grid. */
+@media (min-width: 1024px) {
+  .dr-wrap {
+    max-width: 1240px; padding: 0 40px 28px; min-height: calc(100vh - 64px);
+    display: grid; align-content: center; align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "head rows" "stage rows" "stage actions";
+    grid-template-rows: auto 1fr auto;
+    column-gap: clamp(32px, 5vw, 80px);
+    overflow: clip; /* spinning ring boxes must not grow the page */
+  }
+  .dr-head { grid-area: head; width: 100%; text-align: left; padding-bottom: 8px; align-self: end; }
+  .dr-head .eyebrow { display: block; }
+  .dr-head h1 { font-size: clamp(24px, 2.4vw, 34px); margin-top: 6px; }
+  .dr .cer { display: contents; }
+  .dr .cer-stage { grid-area: stage; width: min(100%, calc(100vh - 230px), 500px); margin-top: 8px; justify-self: center; align-self: start; }
+  .dr .cer-rows { grid-area: rows; gap: 12px; align-self: center; }
+  .dr .cer-row { padding: 14px 20px; border-radius: 16px; }
+  .dr .cer-word { font-size: clamp(22px, 2.2vw, 30px); }
+  .dr .cer-alt { font-size: 13px; }
+  .dr-actions { grid-area: actions; position: static; background: none; padding: 0; margin-top: 18px; width: 100%; align-self: start; }
+  .dr-empty { grid-column: 1 / -1; max-width: 520px; justify-self: center; }
+}

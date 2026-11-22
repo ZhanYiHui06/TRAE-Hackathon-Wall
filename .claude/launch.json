@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd server && DATA_DIR=/private/tmp/claude-501/-Users-ruofu--claude-spares-spare-HygP6F/262c143e-add4-4ced-aaac-8b8bb3b9a8c7/scratchpad/data ADMIN_PASSWORD=admin PUBLIC_BASE_URL=http://localhost:5173 npm start"],
+      "port": 4100
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd web && npx vite --port 5173 --strictPort"],
+      "port": 5173
+    }
+  ]
+}

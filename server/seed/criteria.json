@@ -1,0 +1,30 @@
+[
+  {
+    "nameZh": "关键词契合与创意",
+    "nameEn": "Keyword Fit & Creativity",
+    "descZh": "三个关键词是否都被真正用上，组合方式是否巧妙、让人眼前一亮。",
+    "descEn": "Are all three keywords genuinely used, and combined in a clever, surprising way?",
+    "weight": 30
+  },
+  {
+    "nameZh": "完成度与可用性",
+    "nameEn": "Completeness & Usability",
+    "descZh": "核心流程能否现场跑通，功能是否完整、稳定、上手即用。",
+    "descEn": "Does the core flow work live, and is it complete, stable and usable without explanation?",
+    "weight": 30
+  },
+  {
+    "nameZh": "产品价值与体验",
+    "nameEn": "Product Value & Experience",
+    "descZh": "是否解决了真实的问题，界面与交互是否用心、顺畅。",
+    "descEn": "Does it solve a real problem, with a thoughtful and smooth interface?",
+    "weight": 25
+  },
+  {
+    "nameZh": "路演表现",
+    "nameEn": "Pitch & Demo",
+    "descZh": "讲述是否清晰有感染力，演示是否流畅，时间把控是否得当。",
+    "descEn": "Is the story clear and engaging, the demo smooth, and the time well managed?",
+    "weight": 15
+  }
+]

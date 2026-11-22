@@ -1,0 +1,33 @@
+[Unit]
+Description=TRAE on Campus hackathon API (Fastify + SQLite)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+# __APP_DIR__ is replaced by deploy.sh (default /opt/trae-hackathon)
+WorkingDirectory=__APP_DIR__/current/server
+# PORT, HOST, DATA_DIR, ADMIN_PASSWORD, PUBLIC_BASE_URL, UPLOAD_MAX_MB — root-only file, mode 600
+EnvironmentFile=/etc/trae-hackathon.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node src/index.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+# resource guard on a 2C/2G box
+MemoryMax=600M
+Environment=NODE_OPTIONS=--max-old-space-size=384
+LimitNOFILE=65536
+
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

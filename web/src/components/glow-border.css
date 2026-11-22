@@ -1,0 +1,74 @@
+/* ───────── GlowBorder — Apple Intelligence–style wake glow ─────────
+   .glow-ring  : 1.5px ring, a rotating conic gradient masked to the border (mask-composite)
+   .glow-bloom : the same light, blurred, behind the control
+   Rotation is transform-only on an oversized square (.glow-spin) — no @property needed,
+   so it runs on older Android WebView / WeChat X5. Animations are paused while idle. */
+.glow {
+  --glow-r: 999px;
+  --glow-w: 1.5px;
+  --glow-turn: 3.6s;      /* base revolution */
+  --glow-boost: 9s;       /* extra spin layered on while focused → ≈2.6s per turn */
+  --glow-blur: 8px;
+  --glow-colors: #5f8dff, #8a72ff, #c070ee, #ef7dbd, #f59d76, #e9b878, #7c9cff, #5f8dff;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--glow-r);
+}
+.glow > .glow-ring,
+.glow > .glow-bloom {
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--d-3) var(--ease-out);
+}
+.glow > .glow-ring {
+  z-index: 1;
+  padding: var(--glow-w);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glow > .glow-bloom {
+  z-index: -1;
+  inset: -2px;
+  filter: blur(var(--glow-blur));
+}
+
+/* oversized square centred on the box; its diagonal-free side covers any pill up to ~1:0.2 */
+.glow-spin {
+  position: absolute; left: 50%; top: 50%;
+  width: 125%; height: 0; padding-bottom: 125%; /* square without aspect-ratio (old WebView) */
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: glow-spin var(--glow-turn) linear infinite paused;
+}
+.glow-spin::before {
+  content: ""; position: absolute; inset: 0;
+  background: conic-gradient(from 0deg, var(--glow-colors));
+  animation: glow-boost var(--glow-boost) linear infinite paused;
+}
+@keyframes glow-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes glow-boost { to { transform: rotate(360deg); } }
+
+/* wake: focus everywhere (phones), hover only where hover is real (no sticky tap-hover) */
+.glow:focus-within > .glow-ring,
+.glow[data-active] > .glow-ring { opacity: 1; }
+.glow:focus-within > .glow-bloom,
+.glow[data-active] > .glow-bloom { opacity: 0.6; }
+.glow:focus-within .glow-spin,
+.glow[data-active] .glow-spin { animation-play-state: running; will-change: transform; }
+.glow:focus-within .glow-spin::before { animation-play-state: running; }
+@media (hover: hover) {
+  .glow:hover > .glow-ring { opacity: 0.85; }
+  .glow:hover > .glow-bloom { opacity: 0.42; }
+  .glow:hover .glow-spin { animation-play-state: running; will-change: transform; }
+  .glow:focus-within > .glow-ring { opacity: 1; }
+  .glow:focus-within > .glow-bloom { opacity: 0.6; }
+}
+@media (min-width: 768px) { .glow { --glow-blur: 12px; } }
+
+/* reduced motion: a still, soft gradient border — no rotation */
+@media (prefers-reduced-motion: reduce) {
+  .glow .glow-spin, .glow .glow-spin::before { animation: none !important; will-change: auto; }
+}

@@ -1,0 +1,76 @@
+# Shared app locations (rendered → /etc/nginx/snippets/trae-hackathon-app.conf).
+# Included by the 443 server, and by the 80 server only in emergency HTTP fallback mode.
+
+root __APP_DIR__/current/web/dist;
+index index.html;
+charset utf-8;
+server_tokens off;
+
+gzip on;
+gzip_vary on;
+gzip_comp_level 5;
+gzip_min_length 1024;
+gzip_proxied any;
+# text/event-stream is intentionally NOT listed (SSE must not be compressed/buffered)
+gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml text/csv;
+
+add_header X-Content-Type-Options nosniff always;
+add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+# ---- hashed build assets: cache forever
+location /assets/ {
+    try_files $uri =404;
+    access_log off;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header X-Content-Type-Options nosniff always;
+}
+
+# ---- uploaded covers (random file names → safe to cache long)
+location /uploads/ {
+    alias __DATA_DIR__/uploads/;
+    try_files $uri =404;
+    access_log off;
+    add_header Cache-Control "public, max-age=2592000, immutable";
+    add_header X-Content-Type-Options nosniff always;
+}
+
+# ---- SSE: no buffering, long-lived
+location = /api/events {
+    proxy_pass http://127.0.0.1:4100;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+    gzip off;
+}
+
+# ---- API
+location /api/ {
+    client_max_body_size 8m;
+    proxy_pass http://127.0.0.1:4100;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    # overwrite (not append) so clients cannot spoof the IP the admin-login rate limit sees
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 60s;
+}
+
+# ---- index.html: never cache (so new deploys are picked up immediately)
+location = /index.html {
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options nosniff always;
+}
+
+# ---- SPA fallback
+location / {
+    try_files $uri $uri/ /index.html;
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options nosniff always;
+}
