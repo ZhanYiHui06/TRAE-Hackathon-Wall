@@ -3,7 +3,7 @@ import { useLang, useT } from '../i18n';
 import { BrandMark, LangToggle } from './ui';
 import './screen.css';
 
-/** Shared chrome for the projected pages: brand line, a right slot, discreet language toggle (or press L), F = fullscreen. */
+/** Shared keynote projection chrome: TRAE brand lockup, live pulse badge, right KPI slot, F = fullscreen, L = language. */
 export function ScreenFrame({ right, children, className = '' }: { right?: ReactNode; children: ReactNode; className?: string }) {
   const t = useT();
   const { toggle } = useLang();
@@ -24,9 +24,12 @@ export function ScreenFrame({ right, children, className = '' }: { right?: React
       {children}
       <header className="scr-top">
         <div className="scr-brand">
-          <BrandMark size={44} />
-          <div>
-            <div className="scr-brand-name">{t('brand.name')}</div>
+          <div className="scr-mark-box"><BrandMark size={38} /></div>
+          <div className="scr-brand-txt">
+            <div className="scr-brand-row">
+              <span className="scr-brand-name">{t('brand.name')}</span>
+              <span className="scr-live"><i />LIVE</span>
+            </div>
             <div className="scr-brand-sub">{t('brand.sub')} · {t('brand.host')}</div>
           </div>
         </div>

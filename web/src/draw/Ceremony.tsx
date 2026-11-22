@@ -4,106 +4,127 @@ import { CATEGORIES, type Category, type DrawResult, type Keyword, type KeywordP
 import './ceremony.css';
 
 /**
- * The draw ceremony: three concentric star-rings (outer → inner: scene, action, twist).
- * Every star is one keyword of that category. The rings spin, then decelerate and lock one by one
- * under the meridian mark; the twist locks last, with the single warm accent of the page.
- *
- * Only `transform` and `opacity` are animated; the frame loop writes ring rotations and the ticker
- * text directly to the DOM (no React renders while spinning).
+ * 3-Column Cyber Slot-Reel Draw Rig.
+ * Three vertical kinetic reels (01 SCENE · 02 ACTION · 03 TWIST) blast off with vertical
+ * motion-blur streaks and mechanically brake + lock 1 → 2 → 3 with a TRAE-green laser flash.
+ * Frame loop writes translate3d directly to DOM — zero React re-renders while spinning.
  */
 
 type Props = {
   pool: KeywordPool | null;
   result: DrawResult | null;
-  /** show the final state without playing */
   instant?: boolean;
   variant?: 'phone' | 'screen';
-  /** >1 plays faster (the big screen uses it to drain a long queue) */
   speed?: number;
   onDone?: () => void;
 };
 
-const STOP_AT = [2700, 4900, 7700]; // ms — scene, action, twist
-const TURNS = [2.5, 4, 6];
-const DIR = [1, -1, 1];
-const POWER = [3, 3.2, 4.2]; // higher = longer, slower tail (more suspense for the twist)
-const IDLE_SPEED = [5, -3.5, 2.5]; // deg/s while waiting
-const HOLD_MS = 1100;
+const STOP_AT = [2200, 3900, 6100]; // ms — scene, action, twist (longest suspense on twist)
+const POWER = [3.1, 3.4, 4.3];
+const IDLE_V = [24, -18, 28]; // px/sec gentle drift while waiting
+const HOLD_MS = 950;
+const CAT_NUM = { scene: '01', action: '02', twist: '03' } as const;
 
-function ringItems(list: Keyword[] | undefined, chosen: Keyword | undefined): { items: Keyword[]; idx: number } {
-  let base = (list ?? []).slice(0, 48);
+type Strip = { items: Keyword[]; targetIndex: number };
+
+function buildStrip(list: Keyword[] | undefined, chosen: Keyword | undefined, loops: number): Strip {
+  let base = (list ?? []).slice(0, 32);
   if (chosen && !base.some((k) => k.id === chosen.id)) base = [...base, chosen];
-  if (!base.length) return { items: [], idx: 0 };
+  if (!base.length) {
+    const empty: Keyword = chosen ?? { id: '_', category: 'scene', zh: '· · ·', en: '· · ·', active: true };
+    base = [empty];
+  }
+  // repeat enough items for smooth high-velocity travel + padding top/bottom
   const items: Keyword[] = [];
-  while (items.length < 12) items.push(...base); // keep rings populated even with a tiny pool
-  if (items.length < base.length) items.push(...base);
-  return { items, idx: chosen ? items.findIndex((k) => k.id === chosen.id) : 0 };
+  const targetCycles = Math.max(2, loops);
+  for (let r = 0; r < targetCycles + 2; r++) {
+    for (let j = 0; j < base.length; j++) items.push(base[j]);
+  }
+  const chosenPosInBase = chosen ? Math.max(0, base.findIndex((k) => k.id === chosen.id)) : 0;
+  // land cleanly near the end of `targetCycles` so there are always trailing items visible below
+  const targetIndex = (targetCycles - 1) * base.length + chosenPosInBase;
+  return { items, targetIndex };
 }
 
 export function Ceremony({ pool, result, instant = false, variant = 'phone', speed = 1, onDone }: Props) {
   const t = useT();
   const { lang } = useLang();
-  const langRef = useRef(lang);
-  langRef.current = lang;
-  const ringEls = useRef<(HTMLDivElement | null)[]>([]);
-  const tickEls = useRef<(HTMLSpanElement | null)[]>([]);
-  const angles = useRef([0, 0, 0]);
+  const trackEls = useRef<(HTMLDivElement | null)[]>([]);
+  const portEls = useRef<(HTMLDivElement | null)[]>([]);
   const [locked, setLocked] = useState<boolean[]>([false, false, false]);
-  const [stage, setStage] = useState(0); // which ring is "live" in the centre readout
-  const [flash, setFlash] = useState(0);
+  const [fast, setFast] = useState<boolean[]>([false, false, false]);
+  const [stage, setStage] = useState(0);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
-  const rings = useMemo(
-    () => CATEGORIES.map((c) => ringItems(pool?.[c], result?.[c])),
+  const strips = useMemo<Strip[]>(() => [
+    buildStrip(pool?.scene, result?.scene, 3),
+    buildStrip(pool?.action, result?.action, 4),
+    buildStrip(pool?.twist, result?.twist, 5),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pool, result?.scene.id, result?.action.id, result?.twist.id],
-  );
+  ], [pool, result?.scene.id, result?.action.id, result?.twist.id]);
+
   const drawnAt = result?.drawnAt ?? 0;
-  const playing = !!result && !instant;
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const apply = (i: number) => {
-      const el = ringEls.current[i];
-      if (el) el.style.transform = `rotate(${angles.current[i].toFixed(2)}deg)`;
+    const itemHeight = (i: number) => {
+      const port = portEls.current[i];
+      if (!port) return variant === 'screen' ? 110 : 72;
+      const cell = port.querySelector<HTMLElement>('.reel-cell');
+      return cell ? cell.getBoundingClientRect().height : port.getBoundingClientRect().height * 0.42;
     };
-    const finalAngle = (i: number, from: number, turns: number) => {
-      const n = rings[i].items.length || 1;
-      const step = 360 / n;
-      const base = from + DIR[i] * 360 * turns;
-      let delta = (((-rings[i].idx * step - base) % 360) + 360) % 360;
-      if (DIR[i] < 0) delta -= 360;
-      return base + delta;
+    const centerOffset = (i: number, idx: number) => {
+      const port = portEls.current[i];
+      const h = itemHeight(i);
+      const ph = port ? port.getBoundingClientRect().height : h * 2.4;
+      return ph / 2 - (idx + 0.5) * h;
     };
+    const place = (i: number, y: number) => {
+      const el = trackEls.current[i];
+      if (el) el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+    };
+
     const timers: number[] = [];
     let raf = 0;
 
-    /* final state, no motion */
+    /* instant or reduced motion */
     if (result && (instant || reduced)) {
-      [0, 1, 2].forEach((i) => { angles.current[i] = finalAngle(i, 0, 0); apply(i); });
+      [0, 1, 2].forEach((i) => place(i, centerOffset(i, strips[i].targetIndex)));
+      setFast([false, false, false]);
       if (instant) { setLocked([true, true, true]); setStage(3); return; }
       setLocked([false, false, false]); setStage(0);
       [0, 1, 2].forEach((i) => timers.push(window.setTimeout(() => {
         setLocked((p) => p.map((v, k) => v || k === i));
         setStage(i + 1);
         if (i === 2) timers.push(window.setTimeout(() => doneRef.current?.(), HOLD_MS));
-      }, 500 + i * 700)));
+      }, 360 + i * 520)));
       return () => timers.forEach(clearTimeout);
     }
 
     setLocked([false, false, false]);
     setStage(0);
 
-    /* idle: slow drift while waiting for the button */
+    /* idle drift */
     if (!result) {
-      tickEls.current.forEach((el) => { if (el) el.textContent = '· · ·'; });
+      setFast([false, false, false]);
+      const pos = [0, 1, 2].map((i) => centerOffset(i, 2 + i));
+      [0, 1, 2].forEach((i) => place(i, pos[i]));
       if (reduced) return;
       let last = performance.now();
       const idle = (now: number) => {
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        for (let i = 0; i < 3; i++) { angles.current[i] += IDLE_SPEED[i] * dt; apply(i); }
+        for (let i = 0; i < 3; i++) {
+          const h = itemHeight(i);
+          const span = Math.max(1, Math.floor(strips[i].items.length / 3)) * h;
+          pos[i] -= IDLE_V[i] * dt;
+          const minY = centerOffset(i, Math.floor(strips[i].items.length * 0.65));
+          const maxY = centerOffset(i, 2);
+          if (pos[i] < minY) pos[i] += span;
+          if (pos[i] > maxY) pos[i] -= span;
+          place(i, pos[i]);
+        }
         raf = requestAnimationFrame(idle);
       };
       const vis = () => {
@@ -115,90 +136,97 @@ export function Ceremony({ pool, result, instant = false, variant = 'phone', spe
       return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); };
     }
 
-    /* the reveal */
-    const from = [...angles.current];
-    const to = [0, 1, 2].map((i) => finalAngle(i, from[i], TURNS[i]));
+    /* high-velocity spin → mechanical brake → lock 1 → 2 → 3 */
+    const from = [0, 1, 2].map((i) => centerOffset(i, 1));
+    const to = [0, 1, 2].map((i) => centerOffset(i, strips[i].targetIndex));
     const stopped = [false, false, false];
-    const lastIdx = [-1, -1, -1];
-    const lastTick = [0, 0, 0];
+    const fastState = [true, true, true];
+    setFast([true, true, true]);
     const t0 = performance.now();
+
     const frame = (now: number) => {
       const el = now - t0;
+      let fastChanged = false;
       for (let i = 0; i < 3; i++) {
         if (stopped[i]) continue;
         const u = Math.min(1, (el * speed) / STOP_AT[i]);
         const e = 1 - Math.pow(1 - u, POWER[i]);
-        angles.current[i] = from[i] + (to[i] - from[i]) * e;
-        apply(i);
-        const n = rings[i].items.length;
-        if (n) {
-          const step = 360 / n;
-          const k = (((Math.round(-angles.current[i] / step) % n) + n) % n);
-          // ticker: at most ~16 changes a second so it reads as a shimmer, not noise
-          if (k !== lastIdx[i] && (now - lastTick[i] > 60 || u > 0.72)) {
-            lastIdx[i] = k; lastTick[i] = now;
-            const tick = tickEls.current[i];
-            if (tick) tick.textContent = kwText(rings[i].items[k], langRef.current);
-          }
+        // subtle mechanical overshoot right before settling
+        const bounce = u > 0.82 && u < 1 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) * 5 : 0;
+        place(i, from[i] + (to[i] - from[i]) * e - bounce);
+
+        // release vertical motion blur as reel slows down
+        if (fastState[i] && u > 0.52) {
+          fastState[i] = false;
+          fastChanged = true;
         }
         if (u >= 1) {
           stopped[i] = true;
+          place(i, to[i]);
           setLocked((p) => p.map((v, k) => v || k === i));
           setStage(i + 1);
-          if (i === 2) setFlash((f) => f + 1);
         }
       }
-      if (stopped[2]) { timers.push(window.setTimeout(() => doneRef.current?.(), HOLD_MS / speed)); return; }
+      if (fastChanged) setFast([...fastState]);
+      if (stopped[2]) {
+        timers.push(window.setTimeout(() => doneRef.current?.(), HOLD_MS / speed));
+        return;
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); timers.forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rings, drawnAt, instant, !!result]);
+  }, [strips, drawnAt, instant, variant, !!result]);
 
-  const live: Category | null = playing && stage < 3 ? CATEGORIES[stage] : null;
+  const live: Category | null = !!result && !instant && stage < 3 ? CATEGORIES[stage] : null;
 
   return (
-    <div className="cer" data-variant={variant} data-state={!result ? 'idle' : locked[2] ? 'done' : 'spin'}>
-      <div className="cer-stage">
-        <div className="cer-meridian" aria-hidden="true"><i /></div>
+    <div className="reel-rig" data-variant={variant} data-state={!result ? 'idle' : locked[2] ? 'done' : 'spin'}>
+      <div className="reel-grid">
         {CATEGORIES.map((c, i) => {
-          const n = rings[i].items.length;
+          const isLocked = locked[i];
+          const isLive = live === c;
+          const kw = result?.[c] ?? null;
           return (
-            <div className="cer-ring-box" data-ring={i} data-cat={c} data-locked={locked[i]} data-live={live === c} key={c}>
-              <div className="cer-ring" ref={(el) => { ringEls.current[i] = el; }}>
-                {rings[i].items.map((_k, j) => (
-                  <span className="cer-spoke" key={j} style={{ transform: `rotate(${(j * 360) / n}deg)` }}>
-                    <i className="cer-star" data-hit={locked[i] && j === rings[i].idx} data-big={j % 4 === 0} />
-                  </span>
-                ))}
+            <section className="reel-col" data-cat={c} data-locked={isLocked} data-live={isLive} data-fast={fast[i]} key={c}>
+              <header className="reel-head">
+                <span className="reel-num mono">{CAT_NUM[c]}</span>
+                <span className="reel-label">{t(catKey(c))}</span>
+                <span className="reel-led" aria-hidden="true" />
+              </header>
+
+              <div className="reel-port" ref={(el) => { portEls.current[i] = el; }}>
+                <div className="reel-reticle" aria-hidden="true">
+                  <i className="reel-arrow-l" />
+                  <i className="reel-arrow-r" />
+                </div>
+                <div className="reel-flash" aria-hidden="true" />
+                <div className="reel-track" ref={(el) => { trackEls.current[i] = el; }}>
+                  {strips[i].items.map((item, idx) => {
+                    const hit = isLocked && idx === strips[i].targetIndex;
+                    return (
+                      <div className="reel-cell" data-hit={hit} key={`${item.id}-${idx}`}>
+                        <strong>{kwText(item, lang)}</strong>
+                        {kwAlt(item, lang) && <small>{kwAlt(item, lang)}</small>}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+
+              <footer className="reel-foot mono">
+                {isLocked && kw ? (
+                  <span className="reel-status-ok">LOCKED // {CAT_NUM[c]}</span>
+                ) : result ? (
+                  <span className="reel-status-spin">SCANNING…</span>
+                ) : (
+                  <span>READY</span>
+                )}
+              </footer>
+            </section>
           );
         })}
-        <div className="cer-core">
-          {flash > 0 && <span className="cer-flash" key={flash} />}
-          <svg className="cer-blossom" viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="3" />
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-              <circle key={a} cx="24" cy="10.5" r={a % 90 === 0 ? 2.1 : 1.4} transform={`rotate(${a} 24 24)`} />
-            ))}
-          </svg>
-          <span className="cer-core-step num">{result ? `${Math.min(stage + (live ? 1 : 0), 3)} / 3` : ''}</span>
-        </div>
-      </div>
-
-      <div className="cer-rows" aria-live="polite">
-        {CATEGORIES.map((c, i) => (
-          <div className="cer-row" data-cat={c} data-locked={locked[i]} data-live={live === c} key={c}>
-            <span className="cer-cat"><b className="num">{i + 1}</b>{t(catKey(c))}</span>
-            <span className="cer-word">
-              <span className="cer-tick" ref={(el) => { tickEls.current[i] = el; }} hidden={locked[i]} />
-              {locked[i] && result && <span className="cer-final">{kwText(result[c], lang)}</span>}
-            </span>
-            <span className="cer-alt">{locked[i] && result ? kwAlt(result[c], lang) : ' '}</span>
-          </div>
-        ))}
       </div>
     </div>
   );

@@ -10,28 +10,27 @@ import './screen-draw.css';
 
 const useL = createT({
   zh: {
-    drawn: '支队伍已抽题', of: '共 {n} 支',
-    idleTitle: '抽题进行中',
-    idleLead: '队长在手机上打开「抽题」，按下按钮 —— 这里同步揭晓',
-    idleEmptyTitle: '等待第一支队伍',
-    recent: '最近揭晓',
-    now: '正在揭晓',
-    queue: '队列中还有 {n} 支队伍',
-    topic: '的题目',
+    drawn: '已抽题', of: '共 {n} 支队伍',
+    idleTitle: '抽题仪式进行中',
+    idleLead: '队长在手机上启动「抽题机」— 这里三轨实时揭晓',
+    idleEmptyTitle: '等待第一支队伍启动抽题',
+    recent: 'RECENT DRAWS // 最近揭晓',
+    now: 'NOW LOCKING // 正在揭晓',
+    queue: '队列等待中 +{n} 支队伍',
   },
   en: {
-    drawn: 'teams have drawn', of: 'of {n}',
-    idleTitle: 'The draw is live',
-    idleLead: 'Captains: open “Draw” on your phone and press the button — it is revealed here',
+    drawn: 'drawn', of: 'of {n} teams',
+    idleTitle: 'Topic draw is live',
+    idleLead: 'Captains: launch the draw on your phone — revealed live across three reels here',
     idleEmptyTitle: 'Waiting for the first team',
-    recent: 'Just revealed',
-    now: 'Now revealing',
-    queue: 'Teams waiting in the queue: {n}',
-    topic: '',
+    recent: 'RECENT DRAWS',
+    now: 'NOW LOCKING',
+    queue: '+{n} teams in queue',
   },
 });
 
 const keyOf = (d: DrawEvent) => `${d.teamId}:${d.keywords.drawnAt}`;
+const CAT_NUM = { scene: '01', action: '02', twist: '03' } as const;
 
 export default function ScreenDraw() {
   const t = useL();
@@ -72,7 +71,6 @@ export default function ScreenDraw() {
     reconnect: () => { load(); loadPool(); },
   });
 
-  // take the next team when the stage is free
   useEffect(() => {
     if (current || !queue.length) return;
     setCurrent(queue[0]);
@@ -80,24 +78,26 @@ export default function ScreenDraw() {
     setRevealed(false);
   }, [current, queue]);
 
-  // after the reveal, hold the result — shorter when teams are waiting
   useEffect(() => {
     if (!current || !revealed) return;
-    const hold = queueLen.current >= 4 ? 1800 : queueLen.current >= 1 ? 3500 : 7000;
+    const hold = queueLen.current >= 4 ? 1800 : queueLen.current >= 1 ? 3400 : 6500;
     const id = window.setTimeout(() => { setCurrent(null); load(); }, hold);
     return () => window.clearTimeout(id);
   }, [current, revealed, load]);
 
-  const speed = queue.length >= 6 ? 1.8 : queue.length >= 3 ? 1.35 : 1;
+  const speed = queue.length >= 6 ? 1.85 : queue.length >= 3 ? 1.35 : 1;
   const shownRecent = recent.slice(0, 6);
-  // idle grid: a new card drops in with emphasis, older ones glide to their new cells
   const grid = useRef<HTMLDivElement>(null);
   useFlip(grid, current ? '' : shownRecent.map(keyOf).join('|'));
 
   return (
     <ScreenFrame className="sd"
       right={counts && (
-        <div className="scr-stat"><b><Num value={counts.drawn} ms={700} /></b>{t('drawn')}<span className="sd-of num"> · {t('of', { n: counts.teams })}</span></div>
+        <div className="scr-stat">
+          <b><Num value={counts.drawn} ms={700} /></b>
+          <span>{t('drawn')}</span>
+          <span className="sd-of mono">/ {t('of', { n: counts.teams })}</span>
+        </div>
       )}>
       <div className="scr-glow" />
       <div className="scr-calico" />
@@ -105,14 +105,14 @@ export default function ScreenDraw() {
       {current ? (
         <main className="sd-live" key={keyOf(current)}>
           <div className="sd-team">
-            <span className="sd-now">{t('now')}</span>
+            <span className="sd-now mono">{t('now')}</span>
             <h1>{current.teamName}</h1>
-            <p>{current.members.join('  ·  ')}</p>
+            <p>{current.members.join(' · ')}</p>
           </div>
           <div className="sd-cer">
             <Ceremony pool={pool} result={current.keywords} variant="screen" speed={speed} onDone={() => setRevealed(true)} />
           </div>
-          {queue.length > 0 && <div className="sd-queue num">{t('queue', { n: queue.length })}</div>}
+          {queue.length > 0 && <div className="sd-queue mono">{t('queue', { n: queue.length })}</div>}
         </main>
       ) : (
         <main className="sd-idle">
@@ -122,7 +122,7 @@ export default function ScreenDraw() {
           </div>
           {shownRecent.length > 0 && (
             <>
-              <div className="sd-recent-label">{t('recent')}</div>
+              <div className="sd-recent-label mono">{t('recent')}</div>
               <div className="sd-recent" data-n={shownRecent.length} ref={grid}>
                 {shownRecent.map((d) => (
                   <article className="sd-card" key={keyOf(d)} data-flip={keyOf(d)}>
@@ -130,15 +130,17 @@ export default function ScreenDraw() {
                       <strong>{d.teamName}</strong>
                       <span>{d.members.join(' · ')}</span>
                     </header>
-                    {CATEGORIES.map((c) => (
-                      <div className="sd-kw" data-cat={c} key={c}>
-                        <i title={tc(catKey(c))} />
-                        <div>
-                          <b>{kwText(d.keywords[c], lang)}</b>
-                          <small>{kwAlt(d.keywords[c], lang)}</small>
+                    <div className="sd-kws">
+                      {CATEGORIES.map((c) => (
+                        <div className="sd-kw" data-cat={c} key={c}>
+                          <span className="sd-kw-tag mono" title={tc(catKey(c))}>{CAT_NUM[c]}</span>
+                          <div className="sd-kw-txt">
+                            <b>{kwText(d.keywords[c], lang)}</b>
+                            {kwAlt(d.keywords[c], lang) && <small>{kwAlt(d.keywords[c], lang)}</small>}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </article>
                 ))}
               </div>

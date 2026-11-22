@@ -1,111 +1,195 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
-import { createT, errCode, errText, phaseOf, useLang, useT } from '../i18n';
+import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i18n';
 import { useMeLive } from '../live';
 import { throttle } from '../sse';
-import type { Invite, PublicParticipant, PublicTeam } from '../types';
-import { Brand, Icon, LangToggle, Sheet, Triad, toast } from '../components/ui';
-import { GlowBorder } from '../components/GlowBorder';
-import { UniverseCanvas } from '../universe/UniverseCanvas';
-import type { UniverseEngine } from '../universe/engine';
+import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from '../types';
+import { Icon, Loading, Sheet, TopBar, Triad, toast } from '../components/ui';
 import './universe-page.css';
 
 const useL = createT({
   zh: {
-    searchPh: '搜索姓名或擅长',
-    noMatch: '没有找到匹配的星球',
-    matches: '{n} 颗星球',
-    count: '{p} 人已签到 · {t} 支队伍',
-    welcome: '{name}，你的星球已点亮',
-    arrived: '{name} 的星球刚刚点亮',
-    fit: '看全景', locate: '回到我', zoomIn: '放大', zoomOut: '缩小',
-    myTeam: '我的队伍', noTeam: '还没有队伍', teamBtnHint: '组队 · 邀请',
-    invitesBadge: '{n} 个邀请',
-    goDraw: '去抽题', waitDraw: '看抽题', viewTopic: '查看题目', goSubmit: '提交作品', viewWork: '查看作品',
-    // planet card
-    solo: '尚未组队', inTeam: '队伍 · {name}', teamOpen: '还差一位队友', teamFull: '已满员',
-    thisIsYou: '这是你的星球', teammate: '你的队友',
-    invite: '邀请组队', invited: '已发出邀请', cancelInvite: '撤回邀请',
-    acceptFrom: '接受 TA 的邀请', theyInvited: '{name} 邀请你加入「{team}」',
-    cantCaptain: '只有队长可以发出邀请',
+    eyebrow: 'BUILDER HUB',
+    title: '选手大厅',
+    tabBuilders: '选手',
+    tabTeams: '队伍',
+    searchPh: '搜索姓名、专业、技能或队名…',
+    filterAll: '全部',
+    filterOpen: '可邀请',
+    noMatch: '没有找到匹配的选手',
+    noTeams: '还没有队伍创建，成为第一支吧',
+    statBuilders: '已签到',
+    statTeams: '队伍',
+    statFree: '待组队',
+    welcome: '{name}，欢迎来到 TRAE 黑客松',
+    myTeam: '我的队伍',
+    noTeam: '尚未组队',
+    teamBtnHint: '创建或管理队伍',
+    invitesBanner: '你收到 {n} 个组队邀请',
+    invitesBannerBtn: '立即处理',
+    invitesBadge: '{n} 个待处理邀请',
+    goDraw: '去抽题',
+    waitDraw: '看抽题',
+    viewTopic: '查看题目',
+    goSubmit: '提交作品',
+    viewWork: '查看作品',
+    solo: '待组队',
+    inTeam: '{name}',
+    teamOpen: '缺 1 人',
+    teamFull: '已满员',
+    teamDrawn: '已抽题',
+    teamSubmitted: '已提交',
+    thisIsYou: '这是你',
+    teammate: '你的队友',
+    invite: '邀请',
+    inviteFull: '邀请组队',
+    invited: '已邀请',
+    cancelInvite: '撤回',
+    acceptFrom: '接受邀请',
+    theyInvited: '{name} 邀请你加入「{team}」',
+    cantCaptain: '只有队长可以邀请',
     cantFull: '你的队伍已满员',
-    cantLocked: '队伍抽题后不能再调整成员',
-    cantTarget: 'TA 已经有队友了',
-    cantClosed: '组队环节尚未开放',
-    noSkills: '还没填写擅长',
-    // team panel
-    teamTitle: '组队',
-    teamLead: '每队 1–2 人。创建者是队长，负责起名、抽题和提交作品。',
-    createSolo: '创建队伍', createSoloHint: '一个人也可以成队，之后仍能邀请一位队友。',
-    teamNamePh: '给队伍起个名字', teamName: '队名',
-    nameFirst: '先起个队名', nameFirstLead: '创建队伍后，邀请会立即发给 {name}。',
-    createAndInvite: '创建并邀请',
-    orTap: '或者回到宇宙，点一颗星球，邀请 TA 组队。',
-    members: '成员', rename: '改名', leave: '退出队伍', leaveConfirm: '确认退出？', leaveSoloConfirm: '确认解散？', dissolve: '解散队伍',
-    waitingMate: '等待队友加入（可在宇宙中邀请）',
-    locked: '已抽题，队伍已锁定',
-    incoming: '收到的邀请', outgoing: '发出的邀请',
-    inviteFrom: '{from} 邀请你加入', accept: '接受', decline: '婉拒', cancel: '撤回',
+    cantLocked: '抽题后队伍已锁定',
+    cantTarget: '对方已有队友',
+    cantClosed: '组队暂未开放',
+    noSkills: '暂未填写擅长',
+    teamTitle: '我的队伍',
+    teamLead: '每队 1–2 人。创建者即队长，负责改名、抽题与提交作品。',
+    createSolo: '创建队伍',
+    createSoloHint: '单人也可以先建队，后续仍可从大厅邀请 1 位队友。',
+    teamNamePh: '给队伍起一个响亮的名字',
+    teamName: '队名',
+    nameFirst: '先给队伍起个名字',
+    nameFirstLead: '建队后，系统会自动把组队邀请发给 {name}。',
+    createAndInvite: '建队并发送邀请',
+    orTap: '也可以直接在大厅里点击任意「可邀请」选手发起组队。',
+    members: '成员',
+    rename: '改名',
+    leave: '退出队伍',
+    leaveConfirm: '再次点击确认退出',
+    leaveSoloConfirm: '再次点击确认解散',
+    dissolve: '解散队伍',
+    waitingMate: '虚位以待 · 可在大厅邀请 1 位队友',
+    locked: '已完成抽题，队伍成员与队名已锁定',
+    incoming: '收到的邀请',
+    outgoing: '发出的邀请',
+    inviteFrom: '{from} 邀请你加入',
+    accept: '接受',
+    decline: '婉拒',
+    cancel: '撤回',
     waitingFor: '等待 {name} 回应',
     acceptWarn: '接受后，你当前的单人队伍会自动解散。',
-    created: '队伍已创建', inviteSent: '邀请已发给 {name}', joined: '已加入「{team}」', left: '已退出队伍', renamed: '队名已更新',
-    drawOpenNow: '抽题已开放',
-    topic: '题目',
+    created: '队伍已创建',
+    inviteSent: '已向 {name} 发出邀请',
+    joined: '已加入「{team}」',
+    left: '已退出队伍',
+    renamed: '队名已更新',
+    drawOpenNow: '抽题通道已开放',
+    openSeat: '招募 1 位队友',
   },
   en: {
-    searchPh: 'Search a name or skill',
-    noMatch: 'No matching planets',
-    matches: '{n} planets',
-    count: '{p} checked in · {t} teams',
-    welcome: '{name}, your planet is lit',
-    arrived: '{name}’s planet just lit up',
-    fit: 'Show all', locate: 'Find me', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
-    myTeam: 'My team', noTeam: 'No team yet', teamBtnHint: 'Team up · invite',
-    invitesBadge: '{n} invites',
-    goDraw: 'Draw topic', waitDraw: 'Watch the draw', viewTopic: 'View topic', goSubmit: 'Submit work', viewWork: 'View work',
-    solo: 'No team yet', inTeam: 'Team · {name}', teamOpen: 'One seat open', teamFull: 'Full',
-    thisIsYou: 'This is your planet', teammate: 'Your teammate',
-    invite: 'Invite to team', invited: 'Invite sent', cancelInvite: 'Withdraw invite',
-    acceptFrom: 'Accept their invite', theyInvited: '{name} invited you to “{team}”',
-    cantCaptain: 'Only the captain can send invites',
-    cantFull: 'Your team is already full',
-    cantLocked: 'Members can’t change after the draw',
-    cantTarget: 'They already have a teammate',
-    cantClosed: 'Teaming is not open yet',
-    noSkills: 'No skills listed yet',
-    teamTitle: 'Team up',
-    teamLead: 'Teams are 1–2 people. The creator is captain — naming the team, drawing the topic and submitting the work.',
-    createSolo: 'Create team', createSoloHint: 'Going solo is fine — you can still invite one teammate later.',
-    teamNamePh: 'Name your team', teamName: 'Team name',
-    nameFirst: 'Name your team first', nameFirstLead: 'Once the team exists, the invite goes straight to {name}.',
-    createAndInvite: 'Create and invite',
-    orTap: 'Or go back to the universe, tap a planet and invite them.',
-    members: 'Members', rename: 'Rename', leave: 'Leave team', leaveConfirm: 'Confirm leave?', leaveSoloConfirm: 'Confirm disband?', dissolve: 'Disband team',
-    waitingMate: 'Waiting for a teammate (invite one from the universe)',
-    locked: 'Topic drawn — the team is locked',
-    incoming: 'Invites for you', outgoing: 'Invites you sent',
-    inviteFrom: '{from} invites you to join', accept: 'Accept', decline: 'Decline', cancel: 'Withdraw',
+    eyebrow: 'BUILDER HUB',
+    title: 'Builders & Teams',
+    tabBuilders: 'Builders',
+    tabTeams: 'Teams',
+    searchPh: 'Search name, major, skill, or team…',
+    filterAll: 'All',
+    filterOpen: 'Open to invite',
+    noMatch: 'No matching builders found',
+    noTeams: 'No teams yet — be the first to form one',
+    statBuilders: 'Builders',
+    statTeams: 'Teams',
+    statFree: 'Available',
+    welcome: 'Welcome, {name}',
+    myTeam: 'My team',
+    noTeam: 'No team yet',
+    teamBtnHint: 'Create or manage team',
+    invitesBanner: 'You have {n} pending team invite(s)',
+    invitesBannerBtn: 'Review',
+    invitesBadge: '{n} pending',
+    goDraw: 'Draw topic',
+    waitDraw: 'Watch draw',
+    viewTopic: 'View topic',
+    goSubmit: 'Submit work',
+    viewWork: 'View work',
+    solo: 'Available',
+    inTeam: '{name}',
+    teamOpen: '1 seat open',
+    teamFull: 'Full',
+    teamDrawn: 'Drawn',
+    teamSubmitted: 'Submitted',
+    thisIsYou: 'You',
+    teammate: 'Teammate',
+    invite: 'Invite',
+    inviteFull: 'Invite to team',
+    invited: 'Invited',
+    cancelInvite: 'Cancel',
+    acceptFrom: 'Accept',
+    theyInvited: '{name} invited you to “{team}”',
+    cantCaptain: 'Captain only',
+    cantFull: 'Your team is full',
+    cantLocked: 'Team locked after draw',
+    cantTarget: 'Already teamed',
+    cantClosed: 'Teaming closed',
+    noSkills: 'No skills listed',
+    teamTitle: 'My Team',
+    teamLead: 'Teams are 1–2 builders. The creator is captain — naming, drawing, and submitting.',
+    createSolo: 'Create team',
+    createSoloHint: 'Going solo works too — you can invite a partner anytime before the draw.',
+    teamNamePh: 'Name your team',
+    teamName: 'Team name',
+    nameFirst: 'Name your team first',
+    nameFirstLead: 'Once created, your invite goes straight to {name}.',
+    createAndInvite: 'Create & invite',
+    orTap: 'Or invite any available builder directly from the hub.',
+    members: 'Members',
+    rename: 'Rename',
+    leave: 'Leave team',
+    leaveConfirm: 'Click again to leave',
+    leaveSoloConfirm: 'Click again to disband',
+    dissolve: 'Disband',
+    waitingMate: 'Open seat — invite 1 teammate from the hub',
+    locked: 'Topic drawn — roster is locked',
+    incoming: 'Incoming invites',
+    outgoing: 'Sent invites',
+    inviteFrom: '{from} invites you to',
+    accept: 'Accept',
+    decline: 'Decline',
+    cancel: 'Cancel',
     waitingFor: 'Waiting for {name}',
-    acceptWarn: 'Accepting will disband your current solo team.',
-    created: 'Team created', inviteSent: 'Invite sent to {name}', joined: 'You joined “{team}”', left: 'You left the team', renamed: 'Team renamed',
-    drawOpenNow: 'The draw is open',
-    topic: 'Topic',
+    acceptWarn: 'Accepting will automatically disband your current solo team.',
+    created: 'Team created',
+    inviteSent: 'Invite sent to {name}',
+    joined: 'Joined “{team}”',
+    left: 'Left team',
+    renamed: 'Team renamed',
+    drawOpenNow: 'Topic draw is open',
+    openSeat: '1 open seat',
   },
 });
+
+function initials(name: string) {
+  const s = name.trim();
+  if (!s) return '?';
+  if (/^[a-zA-Z]/.test(s)) return s.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  return s.slice(-2);
+}
 
 export default function Universe() {
   const t = useL();
   const tc = useT();
   const { lang } = useLang();
   const loc = useLocation();
-  const engine = useRef<UniverseEngine | null>(null);
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
+  const [view, setView] = useState<'builders' | 'teams'>('builders');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open'>('all');
+  const [skillFilter, setSkillFilter] = useState<string>('');
+  const [q, setQ] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
   const [namePrompt, setNamePrompt] = useState<PublicParticipant | null>(null);
-  const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
 
   const loadPeople = useCallback(() => { api.participants().then(setPeople).catch(() => {}); }, []);
@@ -119,57 +203,86 @@ export default function Universe() {
   });
   useEffect(loadAll, [loadAll]);
 
-  // the page is a fixed full-viewport stage: stop the document from scrolling underneath it
-  useEffect(() => {
-    const el = document.documentElement;
-    const prev = el.style.overflow;
-    el.style.overflow = 'hidden';
-    return () => { el.style.overflow = prev; };
-  }, []);
-
-  const welcomed = useRef(false);
-  useEffect(() => {
-    if (me && !welcomed.current && (loc.state as { fresh?: boolean } | null)?.fresh) {
-      welcomed.current = true;
-      toast(t('welcome', { name: me.participant.name }), 'ok');
-    }
-  }, [me, loc.state, t]);
-
-  // announce drawOpen once when it flips on
-  const prevDraw = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (!settings) return;
-    if (prevDraw.current === false && settings.drawOpen) toast(t('drawOpenNow'), 'ok');
-    prevDraw.current = settings.drawOpen;
-  }, [settings, t]);
-
   const meId = me?.participant.id ?? null;
-  const byId = useMemo(() => new Map((people ?? []).map((p) => [p.id, p])), [people]);
-  const teamById = useMemo(() => new Map((teams ?? []).map((x) => [x.id, x])), [teams]);
-  const sel = selected ? byId.get(selected) ?? null : null;
-
-  /* search */
-  const query = q.trim().toLowerCase();
-  const found = useMemo(() => {
-    if (!query || !people) return null;
-    return people.filter((p) =>
-      p.name.toLowerCase().includes(query) ||
-      p.skills.some((s) => s.toLowerCase().includes(query)) ||
-      (p.teamName ?? '').toLowerCase().includes(query));
-  }, [query, people]);
-  const matchSet = useMemo(() => (found ? new Set(found.map((p) => p.id)) : null), [found]);
+  const fresh = (loc.state as { fresh?: boolean } | null)?.fresh;
+  const [welcomed, setWelcomed] = useState(false);
   useEffect(() => {
-    if (!found || !found.length) return;
-    const id = window.setTimeout(() => engine.current?.focusMany(found.map((p) => p.id)), 280);
-    return () => window.clearTimeout(id);
-  }, [found]);
+    if (fresh && me && !welcomed) {
+      setWelcomed(true);
+      toast(t('welcome', { name: me.participant.name }), 'ok');
+      history.replaceState(null, '');
+    }
+  }, [fresh, me, welcomed, t]);
 
-  const pick = useCallback((id: string | null) => {
-    setSelected(id);
-    if (id) engine.current?.focus(id, 1.25, true);
-  }, []);
+  const teamById = useMemo(() => new Map((teams ?? []).map((tm) => [tm.id, tm])), [teams]);
 
-  /* actions */
+  const isTargetInvitable = useCallback((p: PublicParticipant) => {
+    const tm = p.teamId ? teamById.get(p.teamId) : null;
+    if (!tm) return true;
+    return tm.members.length < 2 && !tm.keywords;
+  }, [teamById]);
+
+  // Top recurring skills for quick filter pills
+  const topSkills = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of people ?? []) {
+      for (const s of p.skills) counts.set(s, (counts.get(s) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+      .slice(0, 7)
+      .map(([s]) => s);
+  }, [people]);
+
+  const freeCount = useMemo(() => (people ?? []).filter((p) => isTargetInvitable(p)).length, [people, isTargetInvitable]);
+
+  const query = q.trim().toLowerCase();
+  const filteredPeople = useMemo(() => {
+    const list = people ?? [];
+    const out = list.filter((p) => {
+      if (statusFilter === 'open' && !isTargetInvitable(p)) return false;
+      if (skillFilter && !p.skills.includes(skillFilter)) return false;
+      if (query) {
+        const hit = p.name.toLowerCase().includes(query)
+          || p.major.toLowerCase().includes(query)
+          || p.className.toLowerCase().includes(query)
+          || (p.teamName ?? '').toLowerCase().includes(query)
+          || p.skills.some((s) => s.toLowerCase().includes(query));
+        if (!hit) return false;
+      }
+      return true;
+    });
+    // surface self first, then open builders, then recent arrivals
+    return [...out].sort((a, b) => {
+      if (a.id === meId) return -1;
+      if (b.id === meId) return 1;
+      const ao = isTargetInvitable(a) ? 0 : 1;
+      const bo = isTargetInvitable(b) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return b.createdAt - a.createdAt;
+    });
+  }, [people, statusFilter, skillFilter, query, meId, isTargetInvitable]);
+
+  const filteredTeams = useMemo(() => {
+    const list = teams ?? [];
+    const out = list.filter((tm) => {
+      if (statusFilter === 'open' && (tm.members.length >= 2 || !!tm.keywords)) return false;
+      if (query) {
+        const hit = tm.name.toLowerCase().includes(query)
+          || tm.members.some((m) => m.name.toLowerCase().includes(query));
+        if (!hit) return false;
+      }
+      return true;
+    });
+    return [...out].sort((a, b) => {
+      if (a.id === me?.team?.id) return -1;
+      if (b.id === me?.team?.id) return 1;
+      return b.createdAt - a.createdAt;
+    });
+  }, [teams, statusFilter, query, me?.team?.id]);
+
+  const sel = selected ? (people ?? []).find((p) => p.id === selected) ?? null : null;
+
   const run = async (fn: () => Promise<unknown>, okMsg?: string) => {
     if (busy) return false;
     setBusy(true);
@@ -220,85 +333,273 @@ export default function Universe() {
   const invitesIn = me?.invitesIn ?? [];
   const phase = phaseOf(settings);
 
-  let cta: { to: string; label: string; warm?: boolean } | null = null;
+  let cta: { to: string; label: string; primary?: boolean } | null = null;
   if (team) {
-    if (!team.keywords && settings?.drawOpen) cta = { to: '/draw', label: isCaptain ? t('goDraw') : t('waitDraw'), warm: true };
-    else if (team.keywords && settings?.submissionOpen) cta = { to: '/submit', label: team.submission ? t('viewWork') : isCaptain ? t('goSubmit') : t('viewWork'), warm: !team.submission && isCaptain };
+    if (!team.keywords && settings?.drawOpen) cta = { to: '/draw', label: isCaptain ? t('goDraw') : t('waitDraw'), primary: true };
+    else if (team.keywords && settings?.submissionOpen) cta = { to: '/submit', label: team.submission ? t('viewWork') : isCaptain ? t('goSubmit') : t('viewWork'), primary: !team.submission && isCaptain };
     else if (team.keywords) cta = { to: '/draw', label: t('viewTopic') };
   }
 
   return (
-    <div className="up">
-      <UniverseCanvas people={people} teams={teams} meId={meId} mode="interactive" selected={selected}
-        matches={matchSet} meLabel={tc('common.me')} onSelect={pick} engineRef={engine} />
+    <div className="page hub">
+      <TopBar to="/universe">
+        <span className="hub-phase mono" data-live={phase === 'draw' || phase === 'build' || phase === 'teaming'}>
+          <i />{tc(`phase.${phase}`)}
+        </span>
+      </TopBar>
 
-      <header className="up-top">
-        <div className="up-top-row">
-          <Brand to="/universe" />
-          <div className="topbar-actions">
-            <LangToggle />
+      <main className="hub-main">
+        {/* Hero Header + Stats + View Switch */}
+        <section className="hub-hero">
+          <div className="hub-hero-left">
+            <div className="eyebrow">{t('eyebrow')}</div>
+            <h1 className="h-xl">{t('title')}</h1>
           </div>
-        </div>
-        <GlowBorder className="up-search-glow" radius={12}>
-          <div className="up-search">
-            <Icon name="search" size={18} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search"
-              aria-label={t('searchPh')} />
-            {q && <button type="button" className="up-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}><Icon name="close" size={16} /></button>}
+          <div className="hub-stats">
+            <div className="hub-stat">
+              <b className="mono">{people?.length ?? 0}</b>
+              <span>{t('statBuilders')}</span>
+            </div>
+            <div className="hub-stat">
+              <b className="mono">{teams?.length ?? 0}</b>
+              <span>{t('statTeams')}</span>
+            </div>
+            <div className="hub-stat" data-accent="green">
+              <b className="mono">{freeCount}</b>
+              <span>{t('statFree')}</span>
+            </div>
           </div>
-        </GlowBorder>
-        {found && (
-          <div className="up-results">
-            <div className="up-results-head num">{found.length ? t('matches', { n: found.length }) : t('noMatch')}</div>
-            {found.slice(0, 30).map((p) => (
-              <button type="button" key={p.id} className="up-result" data-on={p.id === selected} onClick={() => pick(p.id)}>
-                <span className="up-result-name">{p.name}</span>
-                <span className="up-result-meta">{p.skills.join(' · ') || p.major}</span>
+        </section>
+
+        {offline && <p className="notice notice-warm hub-banner">{tc('common.offline')}</p>}
+
+        {/* Incoming invites urgent callout */}
+        {invitesIn.length > 0 && (
+          <div className="hub-invite-alert">
+            <div className="hub-invite-alert-l">
+              <span className="hub-pulse" />
+              <strong>{t('invitesBanner', { n: invitesIn.length })}</strong>
+            </div>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setPanel(true)}>
+              {t('invitesBannerBtn')}
+            </button>
+          </div>
+        )}
+
+        {/* Command Toolbar: View Switcher + Search + Skill Filters */}
+        <section className="hub-bar">
+          <div className="hub-bar-top">
+            <div className="hub-seg" role="tablist">
+              <button type="button" role="tab" aria-selected={view === 'builders'} onClick={() => setView('builders')}>
+                <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
+              </button>
+              <button type="button" role="tab" aria-selected={view === 'teams'} onClick={() => setView('teams')}>
+                <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
+              </button>
+            </div>
+
+            <div className="hub-search">
+              <Icon name="search" size={16} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
+              {q && (
+                <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="hub-filters">
+            <button type="button" className="hub-pill" data-on={statusFilter === 'all' && !skillFilter}
+              onClick={() => { setStatusFilter('all'); setSkillFilter(''); }}>
+              {t('filterAll')}
+            </button>
+            <button type="button" className="hub-pill" data-on={statusFilter === 'open'}
+              onClick={() => setStatusFilter((s) => (s === 'open' ? 'all' : 'open'))}>
+              <i className="hub-pill-dot" />{t('filterOpen')}
+            </button>
+            {view === 'builders' && topSkills.map((sk) => (
+              <button type="button" key={sk} className="hub-pill" data-on={skillFilter === sk}
+                onClick={() => setSkillFilter((cur) => (cur === sk ? '' : sk))}>
+                {sk}
               </button>
             ))}
           </div>
+        </section>
+
+        {/* Main Roster Content */}
+        {!people || !teams ? (
+          <Loading />
+        ) : view === 'builders' ? (
+          filteredPeople.length === 0 ? (
+            <div className="card hub-empty"><p className="muted">{t('noMatch')}</p></div>
+          ) : (
+            <div className="hub-grid">
+              {filteredPeople.map((p) => {
+                const tm = p.teamId ? teamById.get(p.teamId) ?? null : null;
+                const isSelf = p.id === meId;
+                const isMate = !!team && team.members.some((m) => m.id === p.id) && !isSelf;
+                const sent = me?.invitesOut.find((i) => i.toId === p.id);
+                const received = me?.invitesIn.find((i) => i.fromId === p.id);
+                const invitable = isTargetInvitable(p);
+                const canSendInvite = !!me && !isSelf && !isMate && !sent && !received
+                  && (settings?.teamingOpen ?? true)
+                  && (!team || (isCaptain && team.members.length < 2 && !team.keywords))
+                  && invitable;
+                const statusKind = isSelf ? 'me' : invitable ? 'open' : 'full';
+
+                return (
+                  <article className="bcard" key={p.id} data-kind={statusKind} onClick={() => setSelected(p.id)}>
+                    <div className="bcard-head">
+                      <div className="bcard-ava mono" data-kind={statusKind}>{initials(p.name)}</div>
+                      <div className="bcard-id">
+                        <div className="bcard-name-row">
+                          <strong>{p.name}</strong>
+                          {isSelf && <span className="bcard-tag bcard-tag-me mono">{t('thisIsYou')}</span>}
+                          {isMate && <span className="bcard-tag bcard-tag-me">{t('teammate')}</span>}
+                        </div>
+                        <span className="bcard-meta">{[p.major, p.className].filter(Boolean).join(' · ')}</span>
+                      </div>
+                    </div>
+
+                    <div className="bcard-skills">
+                      {p.skills.length ? p.skills.map((s) => (
+                        <span className="bcard-skill" data-hit={s === skillFilter} key={s}>{s}</span>
+                      )) : <span className="bcard-noskill">{t('noSkills')}</span>}
+                    </div>
+
+                    <div className="bcard-foot" onClick={(e) => e.stopPropagation()}>
+                      <div className="bcard-status">
+                        {tm ? (
+                          <>
+                            <i className="bcard-dot" data-full={tm.members.length >= 2 || !!tm.keywords} />
+                            <span className="bcard-team-nm">{tm.name}</span>
+                            <span className="bcard-cap mono">{tm.members.length}/2</span>
+                          </>
+                        ) : (
+                          <>
+                            <i className="bcard-dot" data-open="true" />
+                            <span className="bcard-open-txt">{t('solo')}</span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="bcard-act">
+                        {received ? (
+                          <button type="button" className="btn btn-sm btn-primary" disabled={busy}
+                            onClick={() => run(() => api.acceptInvite(received.id), t('joined', { team: received.teamName }))}>
+                            {t('acceptFrom')}
+                          </button>
+                        ) : sent ? (
+                          <button type="button" className="btn btn-sm" disabled={busy}
+                            onClick={() => run(() => api.cancelInvite(sent.id))}>
+                            {t('invited')} · {t('cancelInvite')}
+                          </button>
+                        ) : canSendInvite ? (
+                          <button type="button" className="btn btn-sm bcard-inv-btn" disabled={busy}
+                            onClick={() => invite(p)}>
+                            <Icon name="userPlus" size={13} />{t('invite')}
+                          </button>
+                        ) : isSelf ? (
+                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPanel(true)}>
+                            {t('myTeam')}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : filteredTeams.length === 0 ? (
+          <div className="card hub-empty"><p className="muted">{t('noTeams')}</p></div>
+        ) : (
+          <div className="hub-grid hub-grid-teams">
+            {filteredTeams.map((tm) => {
+              const isMine = tm.id === team?.id;
+              return (
+                <article className="tcard" key={tm.id} data-mine={isMine}>
+                  <header className="tcard-head">
+                    <strong>{tm.name}</strong>
+                    <div className="tcard-badges">
+                      {tm.hasSubmission && <span className="chip chip-green">{t('teamSubmitted')}</span>}
+                      {!tm.hasSubmission && tm.keywords && <span className="chip chip-cyan">{t('teamDrawn')}</span>}
+                      {!tm.keywords && (
+                        <span className={`chip ${tm.members.length < 2 ? 'chip-green' : ''}`}>
+                          {tm.members.length < 2 ? t('teamOpen') : t('teamFull')}
+                        </span>
+                      )}
+                    </div>
+                  </header>
+
+                  <div className="tcard-slots">
+                    {tm.members.map((m) => (
+                      <button type="button" key={m.id} className="tcard-member" onClick={() => setSelected(m.id)}>
+                        <span className="tcard-m-ava mono">{initials(m.name)}</span>
+                        <span className="tcard-m-nm">{m.name}</span>
+                        {m.isCaptain && <span className="tcard-cap-tag mono">{tc('common.captain')}</span>}
+                      </button>
+                    ))}
+                    {tm.members.length < 2 && !tm.keywords && (
+                      <div className="tcard-seat-open">{t('openSeat')}</div>
+                    )}
+                  </div>
+
+                  {tm.keywords && (
+                    <div className="tcard-kws">
+                      {CATEGORIES.map((c) => (
+                        <span className="tcard-kw" data-cat={c} key={c}>{kwText(tm.keywords![c], lang)}</span>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
         )}
-        {offline && <div className="up-offline">{tc('common.offline')}</div>}
-      </header>
+      </main>
 
-      <div className="up-tools" data-lift={!!sel}>
-        <button type="button" className="icon-btn" onClick={() => engine.current?.zoomBy(1.4)} aria-label={t('zoomIn')} title={t('zoomIn')}><Icon name="plus" size={18} /></button>
-        <button type="button" className="icon-btn" onClick={() => engine.current?.zoomBy(1 / 1.4)} aria-label={t('zoomOut')} title={t('zoomOut')}><Icon name="minus" size={18} /></button>
-        <button type="button" className="icon-btn" onClick={() => { setSelected(null); engine.current?.fit(); }} aria-label={t('fit')} title={t('fit')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      {/* Floating Command Dock */}
+      <footer className="hub-dock">
+        <button type="button" className="hub-dock-team" onClick={() => setPanel(true)}>
+          <span className="hub-dock-ico">
+            <Icon name="team" size={18} />
+            {invitesIn.length > 0 && <i className="hub-dock-dot" />}
+          </span>
+          <span className="hub-dock-txt">
+            <strong>{team ? team.name : t('noTeam')}</strong>
+            <span className="mono">
+              {invitesIn.length > 0
+                ? t('invitesBadge', { n: invitesIn.length })
+                : team ? `${t('myTeam')} · ${team.members.length}/2` : t('teamBtnHint')}
+            </span>
+          </span>
         </button>
-        {meId && <button type="button" className="icon-btn up-me-btn" onClick={() => pick(meId)} aria-label={t('locate')} title={t('locate')}><Icon name="target" size={18} /></button>}
-      </div>
+        {cta && (
+          <Link to={cta.to} className={`btn ${cta.primary ? 'btn-primary' : 'btn-white'} hub-dock-cta`}>
+            {cta.label}<Icon name="arrow" size={15} />
+          </Link>
+        )}
+      </footer>
 
+      {/* Builder Detail Drawer */}
       {sel && me && (
-        <PlanetCard key={sel.id} p={sel} team={sel.teamId ? teamById.get(sel.teamId) ?? null : null}
-          onClose={() => setSelected(null)} busy={busy}
-          me={me} teamingOpen={settings?.teamingOpen ?? true}
+        <BuilderSheet
+          p={sel}
+          team={sel.teamId ? teamById.get(sel.teamId) ?? null : null}
+          me={me}
+          busy={busy}
+          teamingOpen={settings?.teamingOpen ?? true}
+          onClose={() => setSelected(null)}
           onInvite={() => invite(sel)}
           onCancel={(inv) => run(() => api.cancelInvite(inv.id))}
           onAccept={(inv) => run(() => api.acceptInvite(inv.id), t('joined', { team: inv.teamName }))}
-          onOpenTeam={() => setPanel(true)} />
+          onOpenTeam={() => { setSelected(null); setPanel(true); }}
+        />
       )}
 
-      <footer className="up-dock" data-hidden={!!sel}>
-        <div className="up-count num">
-          <span className="up-phase" data-warm={phase === 'draw'}>{tc(`phase.${phase}`)}</span>
-          {t('count', { p: people?.length ?? 0, t: teams?.length ?? 0 })}
-        </div>
-        <div className="up-dock-row">
-          <button type="button" className="up-team-btn" onClick={() => setPanel(true)}>
-            <span className="up-team-ico"><Icon name="team" size={20} />{invitesIn.length > 0 && <i className="up-dot" />}</span>
-            <span className="up-team-txt">
-              <strong>{team ? team.name : t('noTeam')}</strong>
-              <span className="num">
-                {invitesIn.length > 0 ? t('invitesBadge', { n: invitesIn.length }) : team ? `${t('myTeam')} · ${team.members.length}/2` : t('teamBtnHint')}
-              </span>
-            </span>
-          </button>
-          {cta && <Link to={cta.to} className={`btn ${cta.warm ? 'btn-warm' : ''} up-cta`}>{cta.label}<Icon name="arrow" size={16} /></Link>}
-        </div>
-      </footer>
-
+      {/* Team Management Drawer */}
       {panel && me && (
         <TeamPanel me={me} busy={busy} onClose={() => setPanel(false)} drawOpen={!!settings?.drawOpen}
           onCreate={(name) => run(() => api.createTeam(name), t('created'))}
@@ -309,6 +610,7 @@ export default function Universe() {
           onCancel={(inv) => run(() => api.cancelInvite(inv.id))} />
       )}
 
+      {/* Quick Name Team & Invite Modal */}
       {namePrompt && (
         <Sheet side title={t('nameFirst')} onClose={() => setNamePrompt(null)}>
           <p className="lead" style={{ marginBottom: 16 }}>{t('nameFirstLead', { name: namePrompt.name })}</p>
@@ -332,7 +634,7 @@ function NameForm({ initial = '', placeholder, cta, busy, onSubmit }: { initial?
 
 type Me = NonNullable<ReturnType<typeof useMeLive>['me']>;
 
-function PlanetCard(props: {
+function BuilderSheet(props: {
   p: PublicParticipant; team: PublicTeam | null; me: Me; busy: boolean; teamingOpen: boolean;
   onClose: () => void; onInvite: () => void; onCancel: (i: Invite) => void; onAccept: (i: Invite) => void; onOpenTeam: () => void;
 }) {
@@ -356,44 +658,45 @@ function PlanetCard(props: {
   }
 
   return (
-    <aside className="pcard" role="dialog" aria-label={p.name}>
-      <button type="button" className="sheet-close pcard-close" onClick={props.onClose} aria-label={tc('common.close')}><Icon name="close" size={18} /></button>
-      <div className="pcard-name">{p.name}</div>
-      <div className="pcard-meta">{[p.major, p.className].filter(Boolean).join(' · ')}</div>
-      <div className="chips pcard-skills">
+    <Sheet side title={p.name} onClose={props.onClose}>
+      <p className="bs-meta">{[p.major, p.className].filter(Boolean).join(' · ')}</p>
+      <div className="chips" style={{ marginTop: 14 }}>
         {p.skills.length ? p.skills.map((s) => <span className="chip" key={s}>{s}</span>) : <span className="muted" style={{ fontSize: 13 }}>{t('noSkills')}</span>}
       </div>
-      <div className="pcard-team">
+      <div className="bs-team">
         {team ? (
           <>
-            <span className="chip chip-indigo">{t('inTeam', { name: team.name })}</span>
-            <span className="muted num">{size}/2 · {size >= 2 ? t('teamFull') : t('teamOpen')}</span>
+            <span className="chip chip-green">{t('inTeam', { name: team.name })}</span>
+            <span className="muted mono" style={{ fontSize: 12 }}>{size}/2 · {size >= 2 ? t('teamFull') : t('teamOpen')}</span>
           </>
-        ) : <span className="chip">{t('solo')}</span>}
+        ) : <span className="chip chip-green">{t('solo')}</span>}
       </div>
       {team && team.members.length > 1 && (
-        <div className="pcard-mates">{team.members.map((m) => m.name + (m.isCaptain ? ` (${tc('common.captain')})` : '')).join(' · ')}</div>
+        <p className="bs-mates">{team.members.map((m) => m.name + (m.isCaptain ? ` (${tc('common.captain')})` : '')).join(' · ')}</p>
       )}
+      {team?.keywords && <div style={{ marginTop: 14 }}><Triad result={team.keywords} /></div>}
 
-      <div className="pcard-actions">
+      <div className="bs-actions">
         {isSelf ? (
-          <button type="button" className="btn btn-block" onClick={props.onOpenTeam}><Icon name="team" size={18} />{t('thisIsYou')} · {t('myTeam')}</button>
+          <button type="button" className="btn btn-block" onClick={props.onOpenTeam}><Icon name="team" size={16} />{t('thisIsYou')} · {t('myTeam')}</button>
         ) : isMate ? (
           <div className="notice">{t('teammate')}</div>
         ) : received ? (
           <>
-            <p className="pcard-note">{t('theyInvited', { name: received.fromName, team: received.teamName })}</p>
+            <p className="bs-note">{t('theyInvited', { name: received.fromName, team: received.teamName })}</p>
             <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={() => props.onAccept(received)}>{t('acceptFrom')}</button>
           </>
         ) : sent ? (
           <button type="button" className="btn btn-block" disabled={props.busy} onClick={() => props.onCancel(sent)}>{t('invited')} · {t('cancelInvite')}</button>
         ) : block ? (
-          <p className="pcard-note">{block}</p>
+          <p className="bs-note">{block}</p>
         ) : (
-          <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={props.onInvite}>{t('invite')}</button>
+          <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={props.onInvite}>
+            <Icon name="userPlus" size={16} />{t('inviteFull')}
+          </button>
         )}
       </div>
-    </aside>
+    </Sheet>
   );
 }
 
@@ -416,7 +719,7 @@ function TeamPanel(props: {
     <Sheet side title={t('teamTitle')} onClose={props.onClose}>
       {me.invitesIn.length > 0 && (
         <section className="tp-sec">
-          <h3 className="tp-h">{t('incoming')}</h3>
+          <h3 className="tp-h mono">{t('incoming')}</h3>
           {me.invitesIn.map((inv) => (
             <div className="tp-invite" key={inv.id}>
               <div className="tp-invite-txt">
@@ -435,7 +738,7 @@ function TeamPanel(props: {
 
       {team ? (
         <section className="tp-sec">
-          <h3 className="tp-h">{t('myTeam')}</h3>
+          <h3 className="tp-h mono">{t('myTeam')}</h3>
           {renaming ? (
             <NameForm initial={team.name} placeholder={t('teamNamePh')} cta={tc('common.save')} busy={busy}
               onSubmit={async (name) => { if (await props.onRename(name)) setRenaming(false); }} />
@@ -443,7 +746,7 @@ function TeamPanel(props: {
             <div className="tp-name">
               <strong>{team.name}</strong>
               {isCaptain && !team.keywords && (
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRenaming(true)}><Icon name="edit" size={15} />{t('rename')}</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRenaming(true)}><Icon name="edit" size={14} />{t('rename')}</button>
               )}
             </div>
           )}
@@ -451,7 +754,7 @@ function TeamPanel(props: {
             {team.members.map((m) => (
               <li key={m.id}>
                 <span>{m.name}{m.id === meId && <span className="muted"> · {tc('common.me')}</span>}</span>
-                {m.isCaptain && <span className="chip chip-indigo">{tc('common.captain')}</span>}
+                {m.isCaptain && <span className="chip chip-green">{tc('common.captain')}</span>}
               </li>
             ))}
             {team.members.length < 2 && !team.keywords && <li className="tp-empty">{t('waitingMate')}</li>}
@@ -459,7 +762,7 @@ function TeamPanel(props: {
           {team.keywords ? (
             <>
               <p className="tp-hint">{t('locked')}</p>
-              <Triad result={team.keywords} />
+              <div style={{ marginTop: 12 }}><Triad result={team.keywords} /></div>
             </>
           ) : (
             <div className="tp-row">
@@ -483,7 +786,7 @@ function TeamPanel(props: {
 
       {me.invitesOut.length > 0 && (
         <section className="tp-sec">
-          <h3 className="tp-h">{t('outgoing')}</h3>
+          <h3 className="tp-h mono">{t('outgoing')}</h3>
           {me.invitesOut.map((inv) => (
             <div className="tp-invite" key={inv.id}>
               <div className="tp-invite-txt"><span>{t('waitingFor', { name: inv.toName })}</span></div>

@@ -10,39 +10,39 @@ import './draw.css';
 
 const useL = createT({
   zh: {
-    eyebrow: '抽题',
-    title: '三枚关键词，一道题',
-    lead: '场景、动作、脑洞各抽一枚，组合起来就是你们今天要做的产品。',
-    noTeam: '抽题以队伍为单位。先回到宇宙创建队伍或接受邀请。',
-    toUniverse: '回到选手宇宙',
-    closed: '抽题尚未开放，请留意主持人的口令。',
-    go: '抽取我们的题目',
-    going: '星环转动中…',
-    once: '每支队伍只有一次机会，按下即定。',
-    waitCaptain: '等待队长 {name} 按下按钮，结果会同步出现在这里。',
-    yours: '你们的题目',
-    doneLead: '把三枚关键词都用上，做一个今天就能演示的产品。',
-    replay: '重播',
-    toSubmit: '去提交作品',
-    submitLater: '作品提交开放后，可从这里或宇宙页进入。',
+    eyebrow: 'TOPIC DRAW',
+    title: '三枚关键词，一道命题',
+    lead: '场景、动作、脑洞三轨同步解锁，组合即为你们今天的产品挑战。',
+    noTeam: '抽题以队伍为单位。请先回到选手大厅创建队伍或接受邀请。',
+    toUniverse: '返回选手大厅',
+    closed: '抽题尚未开放，请留意主持人的现场口令。',
+    go: '启动抽题机',
+    going: '三轨高速锁定中…',
+    once: '每支队伍仅有一次机会，按下即刻锁定且同步大屏。',
+    waitCaptain: '等待队长 {name} 启动抽题机，结果将实时同步到这里。',
+    yours: '你们的专属命题',
+    doneLead: '把三枚关键词融进一个今天就能现场演示的产品。',
+    replay: '重播动画',
+    toSubmit: '前往提交作品',
+    submitLater: '作品提交开放后，可从这里或大厅底部直接进入。',
     team: '队伍',
   },
   en: {
-    eyebrow: 'The draw',
+    eyebrow: 'TOPIC DRAW',
     title: 'Three keywords, one brief',
-    lead: 'One scene, one action, one twist — together they are the product you build today.',
-    noTeam: 'The draw is per team. Head back to the universe to create a team or accept an invite.',
-    toUniverse: 'Back to the universe',
+    lead: 'Scene, action, and twist lock in across three reels to forge today’s build prompt.',
+    noTeam: 'The draw is per team. Head back to the hub to form a team or accept an invite.',
+    toUniverse: 'Back to builder hub',
     closed: 'The draw is not open yet — wait for the host’s cue.',
-    go: 'Draw our topic',
-    going: 'The rings are turning…',
-    once: 'One draw per team. Once pressed, it is final.',
-    waitCaptain: 'Waiting for captain {name} to press the button — the result will appear here too.',
-    yours: 'Your topic',
-    doneLead: 'Use all three keywords and build something you can demo today.',
+    go: 'Launch topic draw',
+    going: 'Locking reels…',
+    once: 'One draw per team. Final on press and broadcast live to the big screen.',
+    waitCaptain: 'Waiting for captain {name} to launch — results sync here live.',
+    yours: 'Your team brief',
+    doneLead: 'Weave all three keywords into something you can demo live today.',
     replay: 'Replay',
-    toSubmit: 'Submit your work',
-    submitLater: 'When submissions open, come back here or use the universe page.',
+    toSubmit: 'Submit project',
+    submitLater: 'When submissions open, enter here or from the bottom bar.',
     team: 'Team',
   },
 });
@@ -60,7 +60,6 @@ export default function Draw() {
 
   useEffect(() => { api.keywords().then(setPool).catch(() => {}); }, []);
 
-  // Sync with the team's keywords: instant on first load, played when they appear live, cleared on redraw.
   const kw = me?.team?.keywords ?? null;
   useEffect(() => {
     if (!me) return;
@@ -104,8 +103,15 @@ export default function Draw() {
       <main className="wrap dr-wrap">
         <div className="dr-head">
           <div className="eyebrow">{t('eyebrow')}</div>
-          <h1 className="h-lg">{finished ? t('yours') : t('title')}</h1>
-          {team && <p className="dr-team">{team.name}<span> · {team.members.map((m) => m.name).join(' & ')}</span></p>}
+          <h1 className="h-xl">{finished ? t('yours') : t('title')}</h1>
+          {team ? (
+            <div className="dr-team-pill">
+              <strong>{team.name}</strong>
+              <span>{team.members.map((m) => m.name).join(' · ')}</span>
+            </div>
+          ) : (
+            <p className="lead">{t('lead')}</p>
+          )}
         </div>
 
         {!team ? (
@@ -122,8 +128,8 @@ export default function Draw() {
               {!shown && !settings?.drawOpen && <p className="notice notice-warm">{t('closed')}</p>}
               {!shown && settings?.drawOpen && isCaptain && (
                 <>
-                  <button type="button" className="btn btn-warm btn-lg btn-block dr-go" onClick={press} disabled={busy}>
-                    {busy ? <span className="spinner" /> : <><Icon name="star" size={20} />{t('go')}</>}
+                  <button type="button" className="btn btn-primary btn-lg btn-block dr-go" onClick={press} disabled={busy}>
+                    {busy ? <span className="spinner" /> : <><Icon name="zap" size={19} />{t('go')}</>}
                   </button>
                   <p className="dr-hint">{t('once')}</p>
                 </>
@@ -132,17 +138,17 @@ export default function Draw() {
                 <p className="notice">{t('waitCaptain', { name: captain?.name ?? '' })}</p>
               )}
               {!shown && !settings?.drawOpen && <p className="dr-hint">{t('lead')}</p>}
-              {shown && !finished && <p className="dr-hint dr-going">{t('going')}</p>}
+              {shown && !finished && <p className="dr-hint dr-going mono">{t('going')}</p>}
               {shown && finished && (
                 <div className="dr-done">
                   <p className="lead">{t('doneLead')}</p>
                   <div className="dr-done-row">
                     <button type="button" className="btn" onClick={() => { setFinished(false); setShown({ result: shown.result, instant: false, key: Date.now() }); }}>
-                      <Icon name="replay" size={17} />{t('replay')}
+                      <Icon name="replay" size={16} />{t('replay')}
                     </button>
                     {settings?.submissionOpen
-                      ? <Link to="/submit" className="btn btn-primary" style={{ flex: 1 }}>{t('toSubmit')}<Icon name="arrow" size={17} /></Link>
-                      : <Link to="/universe" className="btn btn-primary" style={{ flex: 1 }}>{t('toUniverse')}</Link>}
+                      ? <Link to="/submit" className="btn btn-primary" style={{ flex: 1 }}>{t('toSubmit')}<Icon name="arrow" size={16} /></Link>
+                      : <Link to="/universe" className="btn btn-white" style={{ flex: 1 }}>{t('toUniverse')}</Link>}
                   </div>
                   {!settings?.submissionOpen && <p className="dr-hint">{t('submitLater')}</p>}
                 </div>

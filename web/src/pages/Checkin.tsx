@@ -2,54 +2,58 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useNavigate } from 'react-router-dom';
 import { api, session } from '../api';
 import { createT, errCode, errText, useLang, useT } from '../i18n';
-import { Icon, TopBar } from '../components/ui';
+import { BrandMark, Icon, TopBar } from '../components/ui';
 import { reducedMotion } from '../components/motion';
 import './checkin.css';
 
 const useL = createT({
   zh: {
-    eyebrow: '签到',
-    title: '签到，点亮你的星球',
-    lead: '填好下面四项，你就会出现在今天的选手宇宙里，队友也能凭它找到你。',
+    eyebrow: 'CHECK-IN',
+    title: '签到，生成你的选手通行证',
+    lead: '填写基本信息与擅长方向，立即进入选手大厅寻找队友。',
     name: '姓名', namePh: '真实姓名，方便队友和评委认出你',
     major: '专业', majorPh: '如：计算机科学与技术',
     cls: '班级', clsPh: '如：计科 231',
-    skills: '擅长', skillsHint: '最多 5 个，回车添加', skillsPh: '如：前端、设计、讲故事',
-    skillsFull: '已经 5 个了',
-    go: '进入宇宙',
+    skills: '擅长方向', skillsHint: '最多 5 个，回车添加', skillsPh: '如：前端、设计、AI Agent',
+    skillsFull: '已满 5 个',
+    go: '签入并进入大厅',
     recoverLink: '已经签到过？找回身份',
-    recoverTitle: '找回身份',
-    recoverLead: '换了设备或清了缓存？输入签到时填写的姓名和班级即可。',
+    recoverTitle: '找回选手身份',
+    recoverLead: '换了设备或清了缓存？输入签到时填写的姓名和班级即可恢复。',
     recoverGo: '找回并进入',
-    backToCheckin: '还没签到？去签到',
-    welcome: '欢迎，{name}',
-    welcomeBack: '欢迎回来，{name}',
+    backToCheckin: '还没签到？返回签到',
     closed: '签到暂未开放。已签到的同学可以直接找回身份。',
-    lit: '星球已点亮', litSub: '{name}，欢迎来到选手宇宙',
-    flow: '签到|产品分享|组队与抽题|开发并提交|评委初评|路演|颁奖',
-    s1: '前端', s2: '后端', s3: 'Python', s4: '设计', s5: '产品', s6: '算法', s7: '文案', s8: '演讲',
+    lit: '通行证已激活', litSub: '{name}，欢迎来到 TRAE 黑客松',
+    passLabel: 'BUILDER PASS // 2026',
+    passPlaceholder: '你的名字',
+    passMetaPh: '专业 · 班级',
+    passReady: 'READY TO BUILD',
+    flow: '签到|组队|抽题|开发提交|初筛|路演颁奖',
+    s1: '前端', s2: '后端', s3: 'Python', s4: 'AI / LLM', s5: '设计', s6: '产品', s7: '算法', s8: '演讲',
   },
   en: {
-    eyebrow: 'Check-in',
-    title: 'Check in and light up your planet',
-    lead: 'Four quick fields and you appear in today’s universe — it is also how teammates find you.',
+    eyebrow: 'CHECK-IN',
+    title: 'Check in & claim your Builder Pass',
+    lead: 'Fill in four quick fields to enter the builder hub and find your teammate.',
     name: 'Name', namePh: 'Your real name',
     major: 'Major', majorPh: 'e.g. Computer Science',
     cls: 'Class', clsPh: 'e.g. CS 231',
-    skills: 'Skills', skillsHint: 'Up to 5 — press Enter to add', skillsPh: 'e.g. Frontend, Design',
-    skillsFull: 'That’s five',
-    go: 'Enter the universe',
-    recoverLink: 'Already checked in? Recover',
+    skills: 'Skills', skillsHint: 'Up to 5 · Enter to add', skillsPh: 'e.g. Frontend, Design, AI',
+    skillsFull: '5 / 5 reached',
+    go: 'Enter builder hub',
+    recoverLink: 'Already checked in? Recover identity',
     recoverTitle: 'Recover your identity',
-    recoverLead: 'New device or cleared cache? Enter the name and class you checked in with.',
-    recoverGo: 'Recover and enter',
-    backToCheckin: 'Not checked in yet? Check in',
-    welcome: 'Welcome, {name}',
-    welcomeBack: 'Welcome back, {name}',
-    closed: 'Check-in is not open yet. If you already checked in, recover your identity below.',
-    lit: 'Your planet is lit', litSub: 'Welcome to the universe, {name}',
-    flow: 'Check-in|Product talk|Team up & draw|Build & submit|Judging|Demos|Awards',
-    s1: 'Frontend', s2: 'Backend', s3: 'Python', s4: 'Design', s5: 'Product', s6: 'Algorithms', s7: 'Writing', s8: 'Pitching',
+    recoverLead: 'New device or cleared cache? Enter the name and class you signed in with.',
+    recoverGo: 'Recover & enter',
+    backToCheckin: 'Not checked in yet? Back to check-in',
+    closed: 'Check-in is not open right now. Returning builders can recover below.',
+    lit: 'Pass activated', litSub: 'Welcome to TRAE Hackathon, {name}',
+    passLabel: 'BUILDER PASS // 2026',
+    passPlaceholder: 'Your Name',
+    passMetaPh: 'Major · Class',
+    passReady: 'READY TO BUILD',
+    flow: 'Check-in|Team up|Draw|Build|Screen|Demos',
+    s1: 'Frontend', s2: 'Backend', s3: 'Python', s4: 'AI / LLM', s5: 'Design', s6: 'Product', s7: 'Algorithms', s8: 'Pitching',
   },
 });
 
@@ -75,7 +79,6 @@ export default function Checkin() {
   const composing = useRef(false);
 
   useEffect(() => {
-    // Already holding a valid token → straight to the universe.
     if (session.token()) api.me().then(() => nav('/universe', { replace: true })).catch(() => {});
     api.state().then((s) => setClosed(!s.settings.checkinOpen)).catch(() => {});
   }, [nav]);
@@ -92,7 +95,7 @@ export default function Checkin() {
   };
 
   const onSkillKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (composing.current || e.nativeEvent.isComposing) return; // don't steal Enter from the IME
+    if (composing.current || e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' || e.key === ',' || e.key === '，' || e.key === '、') {
       e.preventDefault();
       addSkill(draft);
@@ -112,9 +115,8 @@ export default function Checkin() {
         const all = [...skills, ...pending.filter((p) => !skills.includes(p))].slice(0, MAX_SKILLS);
         const r = await api.checkin({ name: name.trim(), major: major.trim(), className: cls.trim(), skills: all });
         session.setToken(r.token);
-        // a brief "planet lit" moment, then into the universe
         setLit(r.participant.name);
-        window.setTimeout(() => nav('/universe', { replace: true, state: { fresh: true } }), reducedMotion() ? 500 : 1250);
+        window.setTimeout(() => nav('/universe', { replace: true, state: { fresh: true } }), reducedMotion() ? 400 : 1050);
         return;
       } else {
         const r = await api.resume({ name: name.trim(), className: cls.trim() });
@@ -133,107 +135,146 @@ export default function Checkin() {
   const suggestions = (['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'] as const).map((k) => t(k)).filter((s) => !skills.includes(s));
   const full = skills.length >= MAX_SKILLS;
   const ready = mode === 'checkin' ? name.trim() && major.trim() && cls.trim() : name.trim() && cls.trim();
+  const steps = t('flow').split('|');
 
   return (
-    <div className="page">
+    <div className="page ck">
       <TopBar />
-      <main className="wrap ck-split">
-        {/* desktop only: a quiet glimpse of the universe behind the intro */}
-        <div className="ck-art" aria-hidden="true">
-          <svg viewBox="0 0 400 400">
-            <ellipse cx="200" cy="200" rx="178" ry="64" transform="rotate(-24 200 200)" />
-            <ellipse cx="200" cy="200" rx="128" ry="46" transform="rotate(-24 200 200)" />
-            <circle className="ck-art-core" cx="200" cy="200" r="34" />
-            <circle className="ck-art-moon" cx="352" cy="134" r="6" />
-            <circle className="ck-art-dot" cx="86" cy="262" r="3" />
-            <circle className="ck-art-dot" cx="300" cy="300" r="2" />
-            <circle className="ck-art-dot" cx="120" cy="96" r="2.4" />
-          </svg>
-        </div>
-        <div className="ck-hero">
-          <div className="eyebrow">{mode === 'checkin' ? t('eyebrow') : t('recoverTitle')}</div>
-          <h1 className="h-xl">{mode === 'checkin' ? t('title') : t('recoverTitle')}</h1>
-          <p className="lead">{mode === 'checkin' ? t('lead') : t('recoverLead')}</p>
-        </div>
+      <main className="ck-wrap">
+        {/* Progress Step Rail */}
+        <ol className="ck-steps" aria-hidden="true">
+          {steps.map((s, idx) => (
+            <li key={s} data-on={idx === 0}>
+              <span className="mono">0{idx + 1}</span>
+              <em>{s}</em>
+            </li>
+          ))}
+        </ol>
 
-        <div className="ck-formcol">
-        {closed && mode === 'checkin' && <p className="notice notice-warm" style={{ marginBottom: 16 }}>{t('closed')}</p>}
-
-        <form onSubmit={submit} noValidate className="stagger">
-          <div className="field">
-            <label htmlFor="ck-name">{t('name')}</label>
-            <input id="ck-name" className="input" value={name} maxLength={20} autoComplete="name" enterKeyHint="next"
-              placeholder={t('namePh')} onChange={(e) => setName(e.target.value)} />
-          </div>
-          {mode === 'checkin' && (
-            <div className="field">
-              <label htmlFor="ck-major">{t('major')}</label>
-              <input id="ck-major" className="input" value={major} maxLength={30} enterKeyHint="next"
-                placeholder={t('majorPh')} onChange={(e) => setMajor(e.target.value)} />
+        <div className="ck-grid">
+          {/* Left: Form Panel */}
+          <section className="ck-form-panel">
+            <div className="ck-hero">
+              <div className="eyebrow">{mode === 'checkin' ? t('eyebrow') : t('recoverTitle')}</div>
+              <h1 className="h-xl">{mode === 'checkin' ? t('title') : t('recoverTitle')}</h1>
+              <p className="lead">{mode === 'checkin' ? t('lead') : t('recoverLead')}</p>
             </div>
-          )}
-          <div className="field">
-            <label htmlFor="ck-class">{t('cls')}</label>
-            <input id="ck-class" className="input" value={cls} maxLength={30} enterKeyHint="next"
-              placeholder={t('clsPh')} onChange={(e) => setCls(e.target.value)} />
-          </div>
-          {mode === 'checkin' && (
-            <div className="field">
-              <label htmlFor="ck-skill">
-                {t('skills')}
-                <span className="hint num">{full ? t('skillsFull') : t('skillsHint')} · {skills.length}/{MAX_SKILLS}</span>
-              </label>
-              <div className="tag-box" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
-                {skills.map((s) => (
-                  <span className="tag" key={s}>
-                    {s}
-                    <button type="button" aria-label={`${tc('common.close')} ${s}`} onClick={() => setSkills(skills.filter((x) => x !== s))}>
-                      <Icon name="close" size={13} />
-                    </button>
-                  </span>
-                ))}
-                {!full && (
-                  <input id="ck-skill" value={draft} maxLength={SKILL_LEN} enterKeyHint="done"
-                    placeholder={skills.length ? '' : t('skillsPh')}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={onSkillKey}
-                    onCompositionStart={() => { composing.current = true; }}
-                    onCompositionEnd={() => { composing.current = false; }}
-                    onBlur={() => draft.trim() && addSkill(draft)} />
-                )}
+
+            {closed && mode === 'checkin' && <p className="notice notice-warm" style={{ marginBottom: 16 }}>{t('closed')}</p>}
+
+            <form onSubmit={submit} noValidate className="ck-form">
+              <div className="field">
+                <label htmlFor="ck-name">{t('name')}</label>
+                <input id="ck-name" className="input" value={name} maxLength={20} autoComplete="name" enterKeyHint="next"
+                  placeholder={t('namePh')} onChange={(e) => setName(e.target.value)} />
               </div>
-              {!full && (
-                <div className="chips suggest">
-                  {suggestions.slice(0, 8).map((s) => (
-                    <button type="button" className="chip" key={s} onClick={() => addSkill(s)}>
-                      <Icon name="plus" size={12} />{s}
-                    </button>
-                  ))}
+
+              {mode === 'checkin' ? (
+                <div className="ck-row2">
+                  <div className="field">
+                    <label htmlFor="ck-major">{t('major')}</label>
+                    <input id="ck-major" className="input" value={major} maxLength={30} enterKeyHint="next"
+                      placeholder={t('majorPh')} onChange={(e) => setMajor(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ck-class">{t('cls')}</label>
+                    <input id="ck-class" className="input" value={cls} maxLength={30} enterKeyHint="next"
+                      placeholder={t('clsPh')} onChange={(e) => setCls(e.target.value)} />
+                  </div>
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="ck-class">{t('cls')}</label>
+                  <input id="ck-class" className="input" value={cls} maxLength={30} enterKeyHint="done"
+                    placeholder={t('clsPh')} onChange={(e) => setCls(e.target.value)} />
                 </div>
               )}
+
+              {mode === 'checkin' && (
+                <div className="field">
+                  <label htmlFor="ck-skill">
+                    {t('skills')}
+                    <span className="hint">{full ? t('skillsFull') : t('skillsHint')} · {skills.length}/{MAX_SKILLS}</span>
+                  </label>
+                  <div className="tag-box" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
+                    {skills.map((s) => (
+                      <span className="tag" key={s}>
+                        {s}
+                        <button type="button" aria-label={`${tc('common.close')} ${s}`} onClick={() => setSkills(skills.filter((x) => x !== s))}>
+                          <Icon name="close" size={12} />
+                        </button>
+                      </span>
+                    ))}
+                    {!full && (
+                      <input id="ck-skill" value={draft} maxLength={SKILL_LEN} enterKeyHint="done"
+                        placeholder={skills.length ? '' : t('skillsPh')}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={onSkillKey}
+                        onCompositionStart={() => { composing.current = true; }}
+                        onCompositionEnd={() => { composing.current = false; }}
+                        onBlur={() => draft.trim() && addSkill(draft)} />
+                    )}
+                  </div>
+                  {!full && (
+                    <div className="chips suggest">
+                      {suggestions.slice(0, 8).map((s) => (
+                        <button type="button" className="chip" key={s} onClick={() => addSkill(s)}>
+                          <Icon name="plus" size={11} />{s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {err && <p key={errSeq} className="notice notice-danger shake" role="alert" style={{ marginBottom: 16 }}>{err}</p>}
+
+              <button className="btn btn-primary btn-lg btn-block" disabled={!ready || busy}>
+                {busy ? <span className="spinner" /> : <>{mode === 'checkin' ? t('go') : t('recoverGo')}<Icon name="arrow" size={17} /></>}
+              </button>
+            </form>
+
+            <p className="ck-foot">
+              <button type="button" className="link-btn" onClick={() => { setErr(''); setMode(mode === 'checkin' ? 'recover' : 'checkin'); }}>
+                {mode === 'checkin' ? t('recoverLink') : t('backToCheckin')}
+              </button>
+            </p>
+          </section>
+
+          {/* Right: Live Digital TRAE Builder Pass */}
+          <aside className="ck-pass-col" aria-hidden="true">
+            <div className="ck-pass" data-ready={!!ready}>
+              <div className="ck-pass-glow" />
+              <div className="ck-pass-top">
+                <BrandMark size={30} />
+                <span className="mono">{t('passLabel')}</span>
+              </div>
+              <div className="ck-pass-body">
+                <div className="ck-pass-event mono">TRAE ON CAMPUS @ NTU</div>
+                <div className="ck-pass-name" data-empty={!name.trim()}>{name.trim() || t('passPlaceholder')}</div>
+                <div className="ck-pass-meta">
+                  {[major.trim(), cls.trim()].filter(Boolean).join(' · ') || t('passMetaPh')}
+                </div>
+                <div className="ck-pass-skills">
+                  {(skills.length ? skills : ['AI CODING', 'HACKATHON']).map((s) => (
+                    <span className="ck-pass-tag" data-real={skills.length > 0} key={s}>{s}</span>
+                  ))}
+                </div>
+              </div>
+              <div className="ck-pass-foot mono">
+                <span className="ck-pass-status"><i />{t('passReady')}</span>
+                <span>{tc('brand.host')}</span>
+              </div>
             </div>
-          )}
-
-          {err && <p key={errSeq} className="notice notice-danger shake" role="alert" style={{ marginBottom: 16 }}>{err}</p>}
-
-          <button className="btn btn-primary btn-lg btn-block" disabled={!ready || busy}>
-            {busy ? <span className="spinner" /> : <>{mode === 'checkin' ? t('go') : t('recoverGo')}<Icon name="arrow" size={18} /></>}
-          </button>
-        </form>
-
-        <p className="ck-foot">
-          <button type="button" className="link-btn" onClick={() => { setErr(''); setMode(mode === 'checkin' ? 'recover' : 'checkin'); }}>
-            {mode === 'checkin' ? t('recoverLink') : t('backToCheckin')}
-          </button>
-        </p>
+          </aside>
         </div>
-
-        <div className="ck-flow">{t('flow').split('|').map((s) => <span key={s}>{s}</span>)}</div>
-        <p className="ck-host">{tc('brand.host')}</p>
       </main>
+
       {lit && (
         <div className="ck-lit" role="status">
-          <div className="ck-lit-planet"><i /><b /></div>
+          <div className="ck-lit-ring">
+            <BrandMark size={48} />
+          </div>
           <strong>{t('lit')}</strong>
           <span>{t('litSub', { name: lit })}</span>
         </div>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { catKey, kwAlt, kwText, useLang, useT } from '../i18n';
 import { CATEGORIES, type DrawResult } from '../types';
 
-/* ───────── Icons (inline SVG, 1.6 stroke) ───────── */
+/* ───────── Icons (inline SVG, crisp 1.65 stroke) ───────── */
 const PATHS = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-3.6-3.6',
   close: 'M6 6l12 12M18 6 6 18',
@@ -21,21 +21,28 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16v4Zm10-14 4 4',
   trash: 'M5 7h14M10 7V4h4v3m-7 0 1 13h8l1-13',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5Z',
+  sparkles: 'M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15ZM5 15l.6 1.6L7.2 17l-1.6.6L5 19.2l-.6-1.6L2.8 17l1.6-.6L5 15Z',
+  grid: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
+  zap: 'M13 2 4 14h7l-1 8 10-12h-7l0-8Z',
+  chevronLeft: 'M15 6l-6 6 6 6',
+  chevronRight: 'M9 6l6 6-6 6',
+  userPlus: 'M15 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 8v6M16 11h6',
+  external: 'M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6',
 } as const;
+
 export type IconName = keyof typeof PATHS;
-export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
+export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.65}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
       <path d={PATHS[name]} />
     </svg>
   );
 }
 
-export function BrandMark({ size = 26 }: { size?: number }) {
+export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 70 50" aria-hidden="true">
-      {/* the TRAE mark: a pixel frame with a stepped notch and two diamond eyes */}
+    <svg className="brand-mark" width={size} height={Math.round(size * 0.72)} viewBox="0 0 70 50" aria-hidden="true">
       <g fill="#32f08c">
         <rect x="0" y="0" width="70" height="9.5" rx="1.5" />
         <rect x="0" y="9.5" width="9.5" height="31" rx="1.5" />
@@ -85,7 +92,6 @@ export function TopBar({ children, to }: { children?: ReactNode; to?: string }) 
 }
 
 /* ───────── Sheet ───────── */
-/** `side`: on wide screens (≥1024px) the sheet becomes a right-hand drawer instead of a centred dialog. */
 export function Sheet({ title, onClose, children, side }: { title?: ReactNode; onClose: () => void; children: ReactNode; side?: boolean }) {
   const t = useT();
   useEffect(() => {
@@ -109,7 +115,7 @@ export function Sheet({ title, onClose, children, side }: { title?: ReactNode; o
   );
 }
 
-/* ───────── Toast (tiny external store) ───────── */
+/* ───────── Toast ───────── */
 type Toast = { id: number; text: string; kind: 'info' | 'error' | 'ok'; out?: boolean };
 let toasts: Toast[] = [];
 let seq = 0;
@@ -120,7 +126,6 @@ export function toast(text: string, kind: Toast['kind'] = 'info') {
   toasts = [...toasts.slice(-2), { id, text, kind }];
   emit();
   const life = kind === 'error' ? 4200 : 2600;
-  // slide out first, then unmount
   window.setTimeout(() => { toasts = toasts.map((x) => (x.id === id ? { ...x, out: true } : x)); emit(); }, life);
   window.setTimeout(() => { toasts = toasts.filter((x) => x.id !== id); emit(); }, life + 220);
 }
@@ -134,6 +139,7 @@ export function Toasts() {
 }
 
 /* ───────── Keyword triad ───────── */
+const CAT_NUM = { scene: '01', action: '02', twist: '03' } as const;
 export function Triad({ result, bilingual = true }: { result: DrawResult; bilingual?: boolean }) {
   const t = useT();
   const { lang } = useLang();
@@ -141,7 +147,7 @@ export function Triad({ result, bilingual = true }: { result: DrawResult; biling
     <div className="triad">
       {CATEGORIES.map((c) => (
         <div className="triad-item" data-cat={c} key={c}>
-          <span className="triad-cat">{t(catKey(c))}</span>
+          <span className="triad-cat">{CAT_NUM[c]} · {t(catKey(c))}</span>
           <span className="triad-main">{kwText(result[c], lang)}</span>
           {bilingual && kwAlt(result[c], lang) && <span className="triad-alt">{kwAlt(result[c], lang)}</span>}
         </div>
@@ -154,7 +160,6 @@ export function Loading() {
   return <div className="center-fill"><div className="spinner" /></div>;
 }
 
-/** true once the element has been asked to show for `ms` — avoids spinner flashes. */
 export function useDelayed(on: boolean, ms = 250) {
   const [v, setV] = useState(false);
   useEffect(() => {

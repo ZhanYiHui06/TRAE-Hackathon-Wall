@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { catKey, createT, errText, kwAlt, kwText, useLang, useT } from '../i18n';
+import { catKey, createT, errText, kwText, useLang, useT } from '../i18n';
 import { useMeLive } from '../live';
 import { CATEGORIES, type Submission } from '../types';
 import { Icon, Loading, TopBar, Triad, toast } from '../components/ui';
@@ -9,56 +9,62 @@ import './submit.css';
 
 const useL = createT({
   zh: {
-    eyebrow: '提交作品',
-    title: '把作品交给舞台',
-    lead: '截止前可以反复修改，以最后一次提交为准。',
-    noTeam: '还没有队伍。先回到宇宙组队并抽题。',
-    notDrawn: '需要先完成抽题，才能提交作品。',
-    toUniverse: '回到选手宇宙', toDraw: '去抽题',
+    eyebrow: 'SUBMISSION',
+    title: '提交你的作品',
+    lead: '截止前可反复覆盖更新，评委与大屏始终展示最新版本。',
+    noTeam: '还没有队伍。请先回到选手大厅组队并完成抽题。',
+    notDrawn: '请先完成抽题，再提交作品。',
+    toUniverse: '返回选手大厅', toDraw: '前往抽题',
     closed: '作品提交通道暂未开放，或已经截止。',
-    topic: '你们的题目',
-    fTitle: '作品名', fTitlePh: '一句话就能记住的名字',
-    fDesc: '作品简介', fDescPh: '它为谁解决什么问题？三枚关键词分别体现在哪里？',
+    topic: '本队命题',
+    previewLabel: 'STAGE PREVIEW // 大屏实时预览',
+    previewTitlePh: '你的作品名称',
+    previewDescPh: '填写作品简介后，这里会实时预览大屏展示卡片的排版效果…',
+    fTitle: '作品名', fTitlePh: '一句能让人记住的产品名',
+    fDesc: '作品简介', fDescPh: '解决什么问题？三个关键词分别体现在哪里？',
     fDemo: '演示链接', fDemoPh: 'https://', fDemoHint: '选填',
-    fCover: '封面截图', fCoverHint: '建议横图，将自动压缩',
-    pick: '选择一张截图', change: '更换图片', remove: '撤销更换', clear: '移除', dropHint: '或把图片拖到这里',
+    fCover: '封面截图', fCoverHint: '建议 16:10 横图，自动压缩',
+    pick: '选择封面截图', change: '更换图片', remove: '撤销更换', clear: '移除', dropHint: '或拖拽图片到此处',
     compressing: '正在压缩图片…',
     compressed: '已压缩 · {w}×{h} · {size}',
     uploading: '上传中 {p}%',
     submit: '提交作品', update: '更新作品',
-    done: '已提交。评委与大屏会看到最新版本。',
-    updatedAt: '上次提交 {time}',
-    needCover: '请先选择封面截图',
-    badUrl: '演示链接需要以 http:// 或 https:// 开头',
-    badImage: '这张图片无法读取，换一张试试',
-    readOnly: '只有队长 {name} 可以提交和修改，这里是只读视图。',
-    nothingYet: '队长还没有提交作品。',
+    done: '已提交，评委与大屏将看到最新版本。',
+    updatedAt: '最近更新 {time}',
+    needCover: '请先选择一张封面截图',
+    badUrl: '演示链接必须以 http:// 或 https:// 开头',
+    badImage: '图片无法读取，请换一张 JPG / PNG / WebP',
+    readOnly: '仅队长 {name} 可提交与修改，当前为只读视图。',
+    nothingYet: '队长尚未提交作品。',
     openDemo: '打开演示',
   },
   en: {
-    eyebrow: 'Submit',
-    title: 'Hand your work to the stage',
-    lead: 'You can update it until the deadline — the latest version counts.',
-    noTeam: 'No team yet. Head back to the universe to team up and draw.',
-    notDrawn: 'Draw your topic first, then submit.',
-    toUniverse: 'Back to the universe', toDraw: 'Go to the draw',
-    closed: 'Submissions are not open right now.',
-    topic: 'Your topic',
-    fTitle: 'Title', fTitlePh: 'A name people remember',
-    fDesc: 'Description', fDescPh: 'Who is it for, what does it solve, and where do the three keywords show up?',
-    fDemo: 'Demo link', fDemoPh: 'https://', fDemoHint: 'Optional',
-    fCover: 'Cover screenshot', fCoverHint: 'Landscape works best — compressed automatically',
-    pick: 'Choose a screenshot', change: 'Replace image', remove: 'Undo replace', clear: 'Remove', dropHint: 'or drop an image here',
+    eyebrow: 'SUBMISSION',
+    title: 'Ship your project',
+    lead: 'Update anytime before deadline — judges and the stage always show the latest build.',
+    noTeam: 'No team yet. Head back to the hub to team up and draw.',
+    notDrawn: 'Draw your topic first before submitting.',
+    toUniverse: 'Back to hub', toDraw: 'Go to draw',
+    closed: 'Submissions are closed right now.',
+    topic: 'Your brief',
+    previewLabel: 'STAGE PREVIEW',
+    previewTitlePh: 'Project Title',
+    previewDescPh: 'Your pitch appears here as you type…',
+    fTitle: 'Title', fTitlePh: 'A memorable project name',
+    fDesc: 'Description', fDescPh: 'What does it solve, and how are the three keywords woven in?',
+    fDemo: 'Demo URL', fDemoPh: 'https://', fDemoHint: 'Optional',
+    fCover: 'Cover screenshot', fCoverHint: 'Landscape works best · auto-compressed',
+    pick: 'Choose a screenshot', change: 'Replace', remove: 'Undo', clear: 'Clear', dropHint: 'or drop an image here',
     compressing: 'Compressing…',
     compressed: 'Compressed · {w}×{h} · {size}',
     uploading: 'Uploading {p}%',
-    submit: 'Submit work', update: 'Update work',
-    done: 'Submitted. Judges and the big screen now see the latest version.',
-    updatedAt: 'Last submitted {time}',
-    needCover: 'Please choose a cover screenshot first',
-    badUrl: 'The demo link must start with http:// or https://',
-    badImage: 'That image could not be read — try another',
-    readOnly: 'Only captain {name} can submit and edit. This view is read-only.',
+    submit: 'Submit project', update: 'Update project',
+    done: 'Submitted — judges and big screen updated.',
+    updatedAt: 'Last updated {time}',
+    needCover: 'Please upload a cover screenshot',
+    badUrl: 'Demo URL must start with http:// or https://',
+    badImage: 'Could not decode image — try JPG / PNG / WebP',
+    readOnly: 'Only captain {name} can edit. Read-only view.',
     nothingYet: 'Your captain has not submitted yet.',
     openDemo: 'Open demo',
   },
@@ -66,14 +72,12 @@ const useL = createT({
 
 const MAX_SIDE = 1600;
 const QUALITY = 0.82;
-
 type Compressed = { blob: Blob; w: number; h: number; ext: string };
 
 function toBlob(c: HTMLCanvasElement, type: string): Promise<Blob | null> {
   return new Promise((res) => c.toBlob(res, type, QUALITY));
 }
 
-/** canvas → webp (jpeg fallback), longest side 1600 */
 async function compressImage(file: File): Promise<Compressed> {
   let src: ImageBitmap | HTMLImageElement;
   let sw: number, sh: number;
@@ -98,7 +102,7 @@ async function compressImage(file: File): Promise<Compressed> {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#0b0c0e'; // flatten transparency (jpeg fallback has no alpha)
+  g.fillStyle = '#0a0b0e';
   g.fillRect(0, 0, w, h);
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, w, h);
@@ -179,7 +183,7 @@ export default function Submit() {
     form.append('title', title.trim());
     form.append('description', desc.trim());
     form.append('demoUrl', url);
-    if (cover) form.append('cover', cover.blob, `cover.${cover.ext}`); // file part last
+    if (cover) form.append('cover', cover.blob, `cover.${cover.ext}`);
     setProgress(0);
     try {
       const saved = await api.submit(form, (r) => setProgress(Math.round(r * 100)));
@@ -196,18 +200,16 @@ export default function Submit() {
     }
   };
 
-  // `wide`: on desktop (≥1024px) the page becomes a two-column, one-screen layout (see submit.css);
-  // on phones the DOM order and look are exactly the single column it always was.
-  const shell = (body: React.ReactNode, wide?: 'edit' | 'view') => (
+  const shell = (body: React.ReactNode, wide?: boolean) => (
     <div className="page">
       <TopBar to="/universe">
         <Link to="/universe" className="icon-btn" aria-label={tc('nav.universe')} title={tc('nav.universe')}><Icon name="back" size={18} /></Link>
       </TopBar>
-      <main className={wide ? 'wrap sb-layout' : 'wrap'} data-mode={wide}>
+      <main className={wide ? 'sb-wrap sb-wrap-wide' : 'wrap'}>
         <div className="sb-head">
           <div className="eyebrow">{t('eyebrow')}</div>
           <h1 className="h-xl">{t('title')}</h1>
-          {team && <p className="sb-team">{team.name}<span> · {team.members.map((m) => m.name).join(' & ')}</span></p>}
+          {team && <p className="sb-team"><strong>{team.name}</strong><span> · {team.members.map((m) => m.name).join(' & ')}</span></p>}
         </div>
         {body}
       </main>
@@ -218,43 +220,26 @@ export default function Submit() {
   if (!team.keywords) return shell(<div className="card sb-empty"><p className="lead">{t('notDrawn')}</p><Link className="btn btn-primary btn-block" to="/draw">{t('toDraw')}</Link></div>);
 
   const kws = team.keywords;
-  const topic = (
-    <>
-      <details className="sb-topic" open={!sub}>
-        <summary>{t('topic')}</summary>
-        <Triad result={kws} />
-      </details>
-      {/* desktop: the same three keywords as a compact strip */}
-      <div className="sb-kw" aria-label={t('topic')}>
-        {CATEGORIES.map((c) => (
-          <div className="sb-kw-item" data-cat={c} key={c}>
-            <span className="sb-kw-cat">{tc(catKey(c))}</span>
-            <strong>{kwText(kws[c], lang)}</strong>
-            {kwAlt(kws[c], lang) && <span className="sb-kw-alt">{kwAlt(kws[c], lang)}</span>}
-          </div>
-        ))}
-      </div>
-    </>
-  );
-
   if (!isCaptain || !open) {
     return shell(
-      <>
-        <div className="sb-notes">
-          {!open && <p className="notice notice-warm sb-gap">{t('closed')}</p>}
-          {!isCaptain && <p className="notice sb-gap">{t('readOnly', { name: captain?.name ?? '' })}</p>}
+      <div className="sb-view-grid">
+        <div>
+          {!open && <p className="notice notice-warm" style={{ marginBottom: 14 }}>{t('closed')}</p>}
+          {!isCaptain && <p className="notice" style={{ marginBottom: 14 }}>{t('readOnly', { name: captain?.name ?? '' })}</p>}
+          <Triad result={kws} />
         </div>
-        {topic}
-        {sub ? (
-          <article className="card sb-view">
-            {sub.coverUrl && <img className="sb-cover-img" src={sub.coverUrl} alt="" />}
-            <h2 className="h-lg">{sub.title}</h2>
-            {sub.description && <p className="sb-desc">{sub.description}</p>}
-            {sub.demoUrl && <a className="btn btn-sm" href={sub.demoUrl} target="_blank" rel="noreferrer noopener"><Icon name="link" size={15} />{t('openDemo')}</a>}
-          </article>
-        ) : <p className="card muted sb-nothing">{t('nothingYet')}</p>}
-      </>,
-      'view',
+        <div>
+          {sub ? (
+            <article className="card sb-view-card">
+              {sub.coverUrl && <img className="sb-view-img" src={sub.coverUrl} alt="" />}
+              <h2 className="h-lg">{sub.title}</h2>
+              {sub.description && <p className="lead">{sub.description}</p>}
+              {sub.demoUrl && <a className="btn btn-sm" href={sub.demoUrl} target="_blank" rel="noreferrer noopener"><Icon name="external" size={14} />{t('openDemo')}</a>}
+            </article>
+          ) : <p className="card muted">{t('nothingYet')}</p>}
+        </div>
+      </div>,
+      true,
     );
   }
 
@@ -262,24 +247,27 @@ export default function Submit() {
   const uploading = progress !== null;
 
   return shell(
-    <>
-      <p className="lead sb-gap sb-lead">{t('lead')}</p>
-      {topic}
-      <form onSubmit={submit} noValidate className="stagger">
-        <div className="field sb-f-title">
-          <label htmlFor="sb-title">{t('fTitle')}<span className="hint num">{title.length}/30</span></label>
+    <div className="sb-studio">
+      <form onSubmit={submit} noValidate className="sb-form">
+        <p className="lead" style={{ marginBottom: 18 }}>{t('lead')}</p>
+
+        <div className="field">
+          <label htmlFor="sb-title">{t('fTitle')}<span className="hint">{title.length}/30</span></label>
           <input id="sb-title" className="input" value={title} maxLength={30} placeholder={t('fTitlePh')} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="field sb-f-desc">
-          <label htmlFor="sb-desc">{t('fDesc')}<span className="hint num">{desc.length}/300</span></label>
+
+        <div className="field">
+          <label htmlFor="sb-desc">{t('fDesc')}<span className="hint">{desc.length}/300</span></label>
           <textarea id="sb-desc" className="textarea" value={desc} maxLength={300} placeholder={t('fDescPh')} onChange={(e) => setDesc(e.target.value)} />
         </div>
-        <div className="field sb-f-demo">
+
+        <div className="field">
           <label htmlFor="sb-demo">{t('fDemo')}<span className="hint">{t('fDemoHint')}</span></label>
           <input id="sb-demo" className="input" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" value={demo} maxLength={300}
             placeholder={t('fDemoPh')} onChange={(e) => setDemo(e.target.value)} />
         </div>
-        <div className="field sb-f-cover">
+
+        <div className="field">
           <span className="label">{t('fCover')}<span className="hint">{t('fCoverHint')}</span></span>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr" tabIndex={-1} onChange={onFile} />
           <div className="sb-cover-box" data-drag={dragging}
@@ -292,16 +280,16 @@ export default function Submit() {
                 <img className="sb-cover-img" src={shownCover} alt="" />
                 {compressing && <div className="sb-cover-status"><span className="spinner" />{t('compressing')}</div>}
                 {uploading && (
-                  <div className="sb-cover-status num">
+                  <div className="sb-cover-status mono">
                     <span>{t('uploading', { p: progress ?? 0 })}</span>
                     <i className="sb-cover-prog"><b style={{ transform: `scaleX(${(progress ?? 0) / 100})` }} /></i>
                   </div>
                 )}
                 <div className="sb-cover-bar">
-                  <span className="muted num">{cover ? t('compressed', { w: cover.w, h: cover.h, size: fmtSize(cover.blob.size) }) : ''}</span>
+                  <span className="muted mono">{cover ? t('compressed', { w: cover.w, h: cover.h, size: fmtSize(cover.blob.size) }) : ''}</span>
                   <span className="sb-cover-act">
                     {cover && (
-                      <button type="button" className="btn btn-sm btn-ghost sb-desk" onClick={() => { setCover(null); setPreview(''); }} disabled={uploading}>{sub?.coverUrl ? t('remove') : t('clear')}</button>
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setCover(null); setPreview(''); }} disabled={uploading}>{sub?.coverUrl ? t('remove') : t('clear')}</button>
                     )}
                     <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()} disabled={compressing || uploading}>{t('change')}</button>
                   </span>
@@ -309,29 +297,50 @@ export default function Submit() {
               </div>
             ) : (
               <button type="button" className="sb-drop" onClick={() => fileRef.current?.click()} disabled={compressing}>
-                {compressing ? <><span className="spinner" />{t('compressing')}</> : <><Icon name="upload" size={22} />{t('pick')}<span className="sb-drop-hint sb-desk">{t('dropHint')}</span></>}
+                {compressing ? <><span className="spinner" />{t('compressing')}</> : <><Icon name="upload" size={22} /><strong>{t('pick')}</strong><span>{t('dropHint')}</span></>}
               </button>
             )}
           </div>
         </div>
 
-        {err && <p key={errSeq} className="notice notice-danger sb-gap shake" role="alert">{err}</p>}
-        {uploading && (
-          <div className="sb-progress" role="progressbar" aria-valuenow={progress ?? 0} aria-valuemin={0} aria-valuemax={100}>
-            <i style={{ transform: `scaleX(${(progress ?? 0) / 100})` }} />
-          </div>
-        )}
+        {err && <p key={errSeq} className="notice notice-danger shake" role="alert" style={{ marginBottom: 14 }}>{err}</p>}
         <button className="btn btn-primary btn-lg btn-block" disabled={!title.trim() || uploading || compressing}>
-          {uploading ? <span className="num">{t('uploading', { p: progress ?? 0 })}</span> : sub ? t('update') : t('submit')}
+          {uploading ? <span className="mono">{t('uploading', { p: progress ?? 0 })}</span> : sub ? t('update') : t('submit')}
         </button>
         {sub && (
-          <p className="sb-foot num">
+          <p className="sb-foot mono">
             {justSaved && <span className="pop sb-ok"><Icon name="check" size={13} /></span>}
             {t('updatedAt', { time: new Date(sub.updatedAt).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) })}
           </p>
         )}
       </form>
-    </>,
-    'edit',
+
+      {/* Right: Live Big-Screen Showcase Preview */}
+      <aside className="sb-preview-col">
+        <div className="sb-preview-head mono">{t('previewLabel')}</div>
+        <div className="sb-prev-card">
+          <div className="sb-prev-img">
+            {shownCover ? <img src={shownCover} alt="" /> : <div className="sb-prev-ph mono">16:10 COVER</div>}
+          </div>
+          <div className="sb-prev-body">
+            <div className="sb-prev-meta">
+              <strong>{team.name}</strong>
+              <span>{team.members.map((m) => m.name).join(' · ')}</span>
+            </div>
+            <h3 data-empty={!title.trim()}>{title.trim() || t('previewTitlePh')}</h3>
+            <p data-empty={!desc.trim()}>{desc.trim() || t('previewDescPh')}</p>
+            <div className="sb-prev-kws">
+              {CATEGORIES.map((c) => (
+                <div className="sb-prev-kw" data-cat={c} key={c}>
+                  <span className="mono">{tc(catKey(c))}</span>
+                  <b>{kwText(kws[c], lang)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>,
+    true,
   );
 }
