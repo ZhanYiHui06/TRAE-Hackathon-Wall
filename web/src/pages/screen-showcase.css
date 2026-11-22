@@ -214,27 +214,45 @@
 
 .sc-dim { position: absolute; inset: 0; background: #050507; transition: opacity 0.42s ease; pointer-events: none; }
 
-/* ── Progressive Side-Card Optical Blur Curtains (static GPU overlays) ── */
+/* ── Progressive Side-Card Optical Blur Layers (strictly below center card z=110, above side cards z=86..89) ── */
 .sc-blur {
   position: absolute;
-  top: 10vh; bottom: 8vh;
-  width: 24vw;
-  z-index: 140;
+  top: 9vh; bottom: 7vh;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
-.sc-blur-l {
+.sc-blur-near {
+  width: 28vw;
+  z-index: 95;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.sc-blur-far {
+  width: 17vw;
+  z-index: 96;
+  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(13px);
+}
+.sc-blur-near.sc-blur-l {
+  left: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.7) 58%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.7) 58%, transparent 100%);
+}
+.sc-blur-near.sc-blur-r {
+  right: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.7) 58%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.7) 58%, transparent 100%);
+}
+.sc-blur-far.sc-blur-l {
   left: 0;
   background: linear-gradient(to right, rgba(5, 5, 7, 0.88) 0%, rgba(5, 5, 7, 0.35) 55%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.85) 38%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.85) 38%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.82) 48%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.82) 48%, transparent 100%);
 }
-.sc-blur-r {
+.sc-blur-far.sc-blur-r {
   right: 0;
   background: linear-gradient(to left, rgba(5, 5, 7, 0.88) 0%, rgba(5, 5, 7, 0.35) 55%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.85) 38%, transparent 100%);
-  mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.85) 38%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.82) 48%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.82) 48%, transparent 100%);
 }
 
 /* ── Subtle Nav Chevrons ── */

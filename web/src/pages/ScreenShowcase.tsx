@@ -165,11 +165,11 @@ export default function ScreenShowcase() {
               const z = d === 0 ? '0vw' : `${-14 - (a - 1) * 4.5}vw`;
               const ry = d === 0 ? '0deg' : `${-s * (54 + (a - 1) * 4)}deg`;
               const sc = d === 0 ? 1 : Math.max(0.82, 0.94 - (a - 1) * 0.04);
-              const dim = d === 0 ? 0 : Math.min(0.68, 0.24 + a * 0.14);
+              const dim = d === 0 ? 0 : Math.min(0.65, 0.22 + a * 0.14);
               const style: React.CSSProperties = {
                 transform: `translate3d(${x}, 0, ${z}) rotateY(${ry}) scale(${sc})`,
                 opacity: a > WINDOW ? 0 : 1,
-                zIndex: 100 - a,
+                zIndex: d === 0 ? 110 : 90 - a,
               };
               const host = it.demoUrl ? it.demoUrl.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') : '';
               return (
@@ -214,11 +214,13 @@ export default function ScreenShowcase() {
                 </article>
               );
             })}
-          </div>
 
-          {/* Progressive optical depth-of-field blur curtains over left/right flanks — zero per-card blur cost */}
-          <div className="sc-blur sc-blur-l" aria-hidden="true" />
-          <div className="sc-blur sc-blur-r" aria-hidden="true" />
+            {/* Progressive optical DOF blur layers sandwiched BELOW the center card (z=110) and ABOVE side cards (z=86..89) */}
+            <div className="sc-blur sc-blur-near sc-blur-l" aria-hidden="true" />
+            <div className="sc-blur sc-blur-near sc-blur-r" aria-hidden="true" />
+            <div className="sc-blur sc-blur-far sc-blur-l" aria-hidden="true" />
+            <div className="sc-blur sc-blur-far sc-blur-r" aria-hidden="true" />
+          </div>
 
           {/* Subtle navigation chevrons */}
           {cur > 0 && (
