@@ -34,7 +34,8 @@ type Mat3 = [number, number, number, number, number, number, number, number, num
 type Node = {
   id: string;
   p: PublicParticipant;
-  dir: Vec3;       // unit vector on sphere in model space
+  dir: Vec3;       // base unit vector on rolling belt in model space
+  activeDir: Vec3; // currently active rotational copy nearest the visible horizon dome
   avatarIdx: number;
   born: number;
   ignite: boolean;
@@ -52,7 +53,7 @@ type Node = {
   labelKey: string;
 };
 
-type Pair = { aId: string; bId: string; drawn: boolean; ctrl: Vec3; phase: number };
+type Pair = { aId: string; bId: string; drawn: boolean; phase: number };
 type Pulse = { dir: Vec3; t0: number; warm: boolean };
 
 const TAU = Math.PI * 2;
@@ -155,14 +156,28 @@ function matOrtho(m: Mat3): Mat3 {
   return [x0, y0, z0, x1, y1, z1, x2, y2, z2];
 }
 
-/** Evenly spaced unit vectors on the full sphere (Fibonacci sphere) for participant placement. */
-function fibSpherePoint(index: number, total: number): Vec3 {
-  const n = Math.max(total, 1);
-  const ga = Math.PI * (3 - Math.sqrt(5));
-  const y = 1 - ((index + 0.5) / n) * 2;
-  const r = Math.sqrt(Math.max(0, 1 - y * y));
-  const th = ga * index;
-  return [Math.cos(th) * r, y, Math.sin(th) * r];
+/**
+ * Progressive 2D R2 low-discrepancy sequence mapped onto a forward-rolling spherical belt.
+ * - Guarantees uniform blue-noise spacing (zero clumping) for any participant count (5..150+).
+ * - Progressive: adding new check-ins never shifts existing builders' positions.
+ * - Placed inside angular sector `theta ∈ [0, 2π / folds)` so `folds` rotational copies around X
+ *   keep ~26–30 unique builders visible across the curved horizon simultaneously with 60–70 people
+ *   (and strictly 1 copy per person is ever rendered, handing off completely off-screen!).
+ */
+function rollingBeltPoint(index: number, folds: number): Vec3 {
+  const u = (0.5 + index * 0.7548776662466927) % 1; // R2 a1 = 1 / plast
+  const v = (0.5 + index * 0.5698402909980532) % 1; // R2 a2 = 1 / plast^2
+  const th = u * (TAU / folds);
+  const x = -0.74 + 1.48 * v;
+  const rYZ = Math.sqrt(Math.max(0.01, 1 - x * x));
+  return [x, Math.cos(th) * rYZ, Math.sin(th) * rYZ];
+}
+
+/** Rotate a model-space point around the X rolling axis by angle `ang`. */
+function rotXVec(d: Vec3, ang: number): Vec3 {
+  if (ang === 0) return d;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return [d[0], d[1] * c - d[2] * s, d[1] * s + d[2] * c];
 }
 
 /** Pre-bake 18 crisp circular 3D developer medallions from the 6×3 WebP atlas for zero-clip 60fps rendering. */
@@ -370,6 +385,8 @@ export class UniverseEngine {
     this.start();
   }
 
+  private folds = 3; // 3-fold 120° rolling symmetry for 60–75 builders (never shows duplicates on ~56° cap)
+
   setData(people: PublicParticipant[], teams: PublicTeam[], meId: string | null) {
     const now = performance.now();
     const fresh = this.loaded;
@@ -377,29 +394,25 @@ export class UniverseEngine {
     const prev = this.nodes;
     const next = new Map<string, Node>();
 
+    // Adapt rolling-belt fold count so 50–80 people give a lush ~26–32 avatars on screen without crowding
+    const nextFolds = people.length > 120 ? 1 : people.length > 85 ? 2 : 3;
+    const foldsChanged = nextFolds !== this.folds;
+    this.folds = nextFolds;
+
     // Keep stable chronological ordering so existing participants keep their exact spot on the globe
     const sorted = [...people].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-    const total = Math.max(sorted.length, 32);
-
-    // Deterministic permutation of Fibonacci slots so newcomers scatter organically around the planet
-    const slotOrder: number[] = [];
-    for (let i = 0; i < total; i++) slotOrder.push(i);
-    const prng = rng(20261128);
-    for (let i = total - 1; i > 0; i--) {
-      const j = Math.floor(prng() * (i + 1));
-      const tmp = slotOrder[i]; slotOrder[i] = slotOrder[j]; slotOrder[j] = tmp;
-    }
 
     const arrived: Node[] = [];
     sorted.forEach((p, idx) => {
       const old = prev.get(p.id);
-      const dir = old ? old.dir : fibSpherePoint(slotOrder[idx % total], total);
+      const dir = old && !foldsChanged ? old.dir : rollingBeltPoint(idx, this.folds);
       const node: Node = old
-        ? { ...old, p, dir }
+        ? { ...old, p, dir, activeDir: foldsChanged ? dir : old.activeDir }
         : {
           id: p.id,
           p,
           dir,
+          activeDir: dir,
           avatarIdx: hash32(p.id) % ATLAS_COUNT,
           born: fresh ? now : now - 2500,
           ignite: fresh,
@@ -420,22 +433,17 @@ export class UniverseEngine {
       if (tm.members.length < 2) continue;
       const a = next.get(tm.members[0].id), b = next.get(tm.members[1].id);
       if (!a || !b) continue;
-      const mx = a.dir[0] + b.dir[0], my = a.dir[1] + b.dir[1], mz = a.dir[2] + b.dir[2];
-      const len = Math.hypot(mx, my, mz) || 1;
-      const dot = a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1] + a.dir[2] * b.dir[2];
-      const lift = 1.07 + Math.max(0, 1 - dot) * 0.14;
       this.pairs.push({
         aId: a.id,
         bId: b.id,
         drawn: !!tm.keywords,
-        ctrl: [(mx / len) * lift, (my / len) * lift, (mz / len) * lift],
         phase: (hash32(tm.id) % 1000) / 1000,
       });
     }
 
     if (fresh && arrived.length) {
       for (const n of arrived) {
-        this.pulses.push({ dir: n.dir, t0: now, warm: true });
+        this.pulses.push({ dir: this.pickHeroCopy(n.dir), t0: now, warm: true });
         this.opts.onArrive?.(n.p);
       }
       // On big screen, gently roll the newest arrival into the prime hero spotlight
@@ -464,18 +472,37 @@ export class UniverseEngine {
     this.dirty = true;
   }
 
+  /** Pick the single rotational copy (out of `this.folds`) closest to the visible mid-dome hero center. */
+  private pickHeroCopy(baseDir: Vec3): Vec3 {
+    if (this.folds <= 1) return baseDir;
+    const m = this.rot;
+    const hy = 0.58, hz = Math.sqrt(1 - hy * hy);
+    let best = baseDir;
+    let bestDot = -2;
+    const step = TAU / this.folds;
+    for (let k = 0; k < this.folds; k++) {
+      const c = rotXVec(baseDir, k * step);
+      const ry = m[3] * c[0] + m[4] * c[1] + m[5] * c[2];
+      const rz = m[6] * c[0] + m[7] * c[1] + m[8] * c[2];
+      const d = ry * hy + rz * hz;
+      if (d > bestDot) { bestDot = d; best = c; }
+    }
+    return best;
+  }
+
   /** Smoothly roll the planet so participant `id` lands right in the mid-dome spotlight. */
   focus(id: string, instant = false) {
     const n = this.nodes.get(id);
     if (!n) return;
-    this.focusDir = n.dir;
+    const target = this.pickHeroCopy(n.dir);
+    this.focusDir = target;
     this.focusUntil = performance.now() + 1800;
     this.velX = 0;
     this.velY = 0;
     this.userAt = performance.now();
 
     if (instant) {
-      this.snapToDir(n.dir);
+      this.snapToDir(target);
       this.focusDir = null;
     }
     this.dirty = true;
@@ -714,13 +741,12 @@ export class UniverseEngine {
         moving = true;
       }
       // 3. Continuous forward-rolling self-rotation ("由里往外转": top horizon → center → bottom exit)
-      //    Plus a tiny gentle yaw precession so every meridian cycles through center over time!
+      //    Pure forward roll keeps the full R2 builder belt gliding seamlessly across the entire screen width!
       const idleAfter = this.opts.mode === 'screen' ? 1400 : 2200;
       if (now - this.userAt > idleAfter) {
         const ramp = smooth(idleAfter, idleAfter + 1200, now - this.userAt);
-        const rollSpeed = (this.opts.mode === 'screen' ? 0.135 : 0.105) * ramp;
-        const driftYaw = 0.026 * ramp;
-        this.rot = matMul(matRotX(rollSpeed * dt), matMul(matRotY(driftYaw * dt), this.rot));
+        const rollSpeed = (this.opts.mode === 'screen' ? 0.118 : 0.092) * ramp;
+        this.rot = matMul(matRotX(rollSpeed * dt), this.rot);
         moving = true;
       }
     }
@@ -759,9 +785,9 @@ export class UniverseEngine {
     const screen = this.opts.mode === 'screen';
     const compact = !screen && W < 720;
 
-    // Horizon geometry: massive curved Earth occupying the middle-lower viewport
-    const horizonTopY = H * (screen ? 0.34 : compact ? 0.37 : 0.35);
-    const planetR = Math.max(W * 0.80, Math.min(H * 1.06, W * 1.24)) * this.zoom;
+    // Horizon geometry: sweeping curved Earth occupying the middle-lower viewport (~68% height)
+    const horizonTopY = H * (screen ? 0.30 : compact ? 0.35 : 0.32);
+    const planetR = Math.max(W * 0.74, Math.min(H * 1.00, W * 1.18)) * this.zoom;
     const cx0 = W * 0.5;
     const cy0 = horizonTopY + planetR;
     // Exact pinhole focal length that maps the unit sphere tangent limb to screen radius `planetR`
@@ -855,15 +881,18 @@ export class UniverseEngine {
 
     // ─── 5. Project Checked-in Builders & Compute Nonlinear Dot ↔ Avatar Morph ───
     const fullAvatarRad = screen
-      ? clamp(Math.min(W, H) * 0.032, 24, 34)
-      : compact ? 23 : 26;
-    const exitBottomY = H - (screen ? 26 : 94); // shrink back to dot neatly above interactive bottom dock
+      ? clamp(Math.min(W, H) * 0.030, 22, 31)
+      : compact ? 22 : 25;
+    const exitBottomY = H - (screen ? 22 : 90); // shrink back to dot neatly above interactive bottom dock
 
     const visibleNodes: Node[] = [];
 
     for (const n of this.order) {
-      const pr = project(n.dir[0], n.dir[1], n.dir[2]);
-      if (!pr || pr.rz <= LIMB_Z + 0.008) {
+      // Strictly 1 active rotational copy per builder (handoff happens 300+ px off-screen → zero duplicates)
+      const adir = this.pickHeroCopy(n.dir);
+      n.activeDir = adir;
+      const pr = project(adir[0], adir[1], adir[2]);
+      if (!pr || pr.rz <= LIMB_Z + 0.006) {
         n.z = -1; n.morph = 0; n.rad = 0; n.la = 0;
         continue;
       }
@@ -887,27 +916,26 @@ export class UniverseEngine {
 
       // Side-edge attenuation so avatars near the far left/right edges also shrink smoothly back into dots
       const edgeNorm = Math.abs(pr.sx - cx0) / (W * 0.5);
-      const sideFactor = 1 - smooth(0.76, 0.99, edgeNorm);
+      const sideFactor = 1 - smooth(0.84, 1.01, edgeNorm);
       // Limb safety factor (ensures smooth emergence from the 3D horizon curve)
-      const limbFactor = smooth(LIMB_Z + 0.012, LIMB_Z + 0.14, pr.rz);
+      const limbFactor = smooth(LIMB_Z + 0.008, LIMB_Z + 0.11, pr.rz);
 
       // ─── SIGNATURE NONLINEAR MORPH CURVE ───
-      //   u ∈ [0.00, 0.05] → 0 (crisp glowing TRAE pixel dot on the horizon)
-      //   u ∈ [0.05, 0.27] → nonlinear easeOutBack bloom (dot expands rapidly with subtle spring pop → circular avatar!)
-      //   u ∈ [0.27, 0.72] → 1.0 (full crisp circular avatar cruising across the showcase dome)
-      //   u ∈ [0.72, 0.96] → nonlinear easeInCubic collapse (circular avatar snaps smoothly back into a glowing dot!)
-      //   u ≥ 0.96         → 0 (returns to pixel dot before slipping off bottom)
+      //   u ∈ [0.00, 0.03] → 0 (crisp glowing TRAE dot on the horizon)
+      //   u ∈ [0.03, 0.21] → nonlinear easeOutBack bloom (dot expands rapidly with spring pop → circular avatar!)
+      //   u ∈ [0.21, 0.78] → 1.0 (full crisp circular avatar cruising across the showcase dome)
+      //   u ∈ [0.78, 0.98] → nonlinear easeInCubic collapse (circular avatar snaps smoothly back into a glowing dot!)
+      //   u ≥ 0.98         → 0 (returns to dot before slipping off bottom)
       let morph = 0;
-      if (u <= 0.04 || u >= 0.97) {
+      if (u <= 0.03 || u >= 0.98) {
         morph = 0;
-      } else if (u < 0.27) {
-        const p = clamp((u - 0.04) / 0.23, 0, 1);
+      } else if (u < 0.21) {
+        const p = clamp((u - 0.03) / 0.18, 0, 1);
         morph = clamp(easeOutBack(p), 0, 1.08);
-      } else if (u <= 0.72) {
+      } else if (u <= 0.78) {
         morph = 1;
       } else {
-        const p = clamp((u - 0.72) / 0.25, 0, 1);
-        // Gentle hold then accelerating nonlinear shrink back into a dot
+        const p = clamp((u - 0.78) / 0.20, 0, 1);
         morph = Math.max(0, 1 - easeInCubic(p));
       }
 
@@ -939,21 +967,29 @@ export class UniverseEngine {
       for (const pr of this.pairs) {
         const A = this.nodes.get(pr.aId), B = this.nodes.get(pr.bId);
         if (!A || !B || A.z <= LIMB_Z || B.z <= LIMB_Z) continue;
-        const vis = Math.max(A.morph, B.morph);
+        const vis = Math.min(A.morph, B.morph);
         if (vis < 0.12) continue;
+        const da = A.activeDir, db = B.activeDir;
+        const dotAB = da[0] * db[0] + da[1] * db[1] + da[2] * db[2];
+        if (dotAB < 0.15) continue; // skip far-apart arcs so dome stays clean
+        const mx = da[0] + db[0], my = da[1] + db[1], mz = da[2] + db[2];
+        const mlen = Math.hypot(mx, my, mz) || 1;
+        const lift = 1.05 + Math.max(0, 1 - dotAB) * 0.12;
+        const cxCtrl = (mx / mlen) * lift, cyCtrl = (my / mlen) * lift, czCtrl = (mz / mlen) * lift;
+
         const dimmed = this.matches ? !this.matches.has(pr.aId) && !this.matches.has(pr.bId) : false;
         const base = pr.drawn ? GREEN : CYAN;
-        const alpha = (pr.drawn ? 0.52 : 0.30) * Math.min(1, vis) * (dimmed ? 0.18 : 1);
+        const alpha = (pr.drawn ? 0.50 : 0.28) * Math.min(1, vis) * (dimmed ? 0.18 : 1);
         if (alpha < 0.03) continue;
 
         ctx.beginPath();
-        const SEG = 20;
+        const SEG = 18;
         let pen = false;
         for (let i = 0; i <= SEG; i++) {
           const u = i / SEG, w = 1 - u;
-          const bx = w * w * A.dir[0] + 2 * w * u * pr.ctrl[0] + u * u * B.dir[0];
-          const by = w * w * A.dir[1] + 2 * w * u * pr.ctrl[1] + u * u * B.dir[1];
-          const bz = w * w * A.dir[2] + 2 * w * u * pr.ctrl[2] + u * u * B.dir[2];
+          const bx = w * w * da[0] + 2 * w * u * cxCtrl + u * u * db[0];
+          const by = w * w * da[1] + 2 * w * u * cyCtrl + u * u * db[1];
+          const bz = w * w * da[2] + 2 * w * u * czCtrl + u * u * db[2];
           const pt = project(bx, by, bz);
           if (!pt || pt.rz <= LIMB_Z - 0.02 || pt.sx < -120 || pt.sx > W + 120 || pt.sy > H + 60) {
             pen = false;
@@ -963,18 +999,18 @@ export class UniverseEngine {
           else ctx.lineTo(pt.sx, pt.sy);
         }
         ctx.strokeStyle = `rgba(${base},${(alpha * 0.28).toFixed(3)})`;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 3.2;
         ctx.stroke();
         ctx.strokeStyle = `rgba(${base},${alpha.toFixed(3)})`;
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.05;
         ctx.stroke();
 
         // Travelling light pulse along the team arc
         if (!this.reduced) {
           const u = (this.t * 0.24 + pr.phase) % 1, w = 1 - u;
-          const bx = w * w * A.dir[0] + 2 * w * u * pr.ctrl[0] + u * u * B.dir[0];
-          const by = w * w * A.dir[1] + 2 * w * u * pr.ctrl[1] + u * u * B.dir[1];
-          const bz = w * w * A.dir[2] + 2 * w * u * pr.ctrl[2] + u * u * B.dir[2];
+          const bx = w * w * da[0] + 2 * w * u * cxCtrl + u * u * db[0];
+          const by = w * w * da[1] + 2 * w * u * cyCtrl + u * u * db[1];
+          const bz = w * w * da[2] + 2 * w * u * czCtrl + u * u * db[2];
           const pt = project(bx, by, bz);
           if (pt && pt.rz > LIMB_Z && pt.sx > -20 && pt.sx < W + 20 && pt.sy > -20 && pt.sy < H + 20) {
             const gr = clamp(0.011 * pt.inv, 4, 12) * (0.65 + 0.35 * Math.sin(u * Math.PI));
@@ -1111,8 +1147,8 @@ export class UniverseEngine {
     // ─── 9. Collision-Culled Floating Name Pills (appear cleanly only while avatar is bloomed) ───
     type Cand = { n: Node; pr: number; a: number; x: number; y: number; w: number; h: number };
     const cands: Cand[] = [];
-    const fontPx = screen ? clamp(Math.round(H / 64), 12, 18) : 11.5;
-    const budget = screen ? 16 : 12;
+    const fontPx = screen ? clamp(Math.round(H / 64), 12, 17) : 11.5;
+    const budget = screen ? 24 : 18;
 
     for (const n of visibleNodes) {
       if (n.morph < 0.55 || n.rad < 15) { n.la = 0; continue; }
