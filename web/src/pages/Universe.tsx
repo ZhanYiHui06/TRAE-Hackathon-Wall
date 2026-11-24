@@ -5,9 +5,10 @@ import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i1
 import { useMeLive } from '../live';
 import { throttle } from '../sse';
 import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from '../types';
-import { Icon, Loading, Sheet, TopBar, Triad, toast } from '../components/ui';
+import { Icon, Loading, Sheet, TopBar, toast } from '../components/ui';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
-import type { UniverseEngine } from '../universe/engine';
+import { hash32, type UniverseEngine } from '../universe/engine';
+import type { DrawResult } from '../types';
 import './universe-page.css';
 
 const useL = createT({
@@ -722,7 +723,7 @@ export default function Universe() {
 
       {/* Quick Name Team & Invite Modal */}
       {namePrompt && (
-        <Sheet side title={t('nameFirst')} onClose={() => setNamePrompt(null)}>
+        <Sheet className="bs-modal" title={t('nameFirst')} onClose={() => setNamePrompt(null)}>
           <p className="lead" style={{ marginBottom: 16 }}>{t('nameFirstLead', { name: namePrompt.name })}</p>
           <NameForm placeholder={t('teamNamePh')} cta={t('createAndInvite')} busy={busy} onSubmit={createThenInvite} />
         </Sheet>
@@ -742,6 +743,21 @@ function NameForm({ initial = '', placeholder, cta, busy, onSubmit }: { initial?
   );
 }
 
+const CAT_NUM = { scene: '01', action: '02', twist: '03' } as const;
+function CompactTopic({ result }: { result: DrawResult }) {
+  const { lang } = useLang();
+  return (
+    <div className="bs-topic">
+      {CATEGORIES.map((c) => (
+        <div className="bs-topic-row" data-cat={c} key={c}>
+          <span className="bs-topic-num mono">{CAT_NUM[c]}</span>
+          <span className="bs-topic-txt">{kwText(result[c], lang)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type Me = NonNullable<ReturnType<typeof useMeLive>['me']>;
 
 function BuilderSheet(props: {
@@ -757,55 +773,108 @@ function BuilderSheet(props: {
   const sent = me.invitesOut.find((i) => i.toId === p.id);
   const received = me.invitesIn.find((i) => i.fromId === p.id);
   const size = team?.members.length ?? 0;
+  const targetOpen = !team || (size < 2 && !team.keywords);
+
+  // Match the builder's exact 3D avatar tile on the planet (6×3 WebP atlas)
+  const avatarIdx = hash32(p.id) % 18;
+  const avCol = avatarIdx % 6;
+  const avRow = Math.floor(avatarIdx / 6);
 
   let block = '';
+  let targetAlreadyClosed = false;
   if (!isSelf && !isMate && !sent && !received) {
-    if (!props.teamingOpen) block = t('cantClosed');
+    if (!targetOpen) { targetAlreadyClosed = true; block = t('cantTarget'); }
+    else if (!props.teamingOpen) block = t('cantClosed');
     else if (myTeam && myTeam.captainId !== me.participant.id) block = t('cantCaptain');
     else if (myTeam && myTeam.members.length >= 2) block = t('cantFull');
     else if (myTeam?.keywords) block = t('cantLocked');
-    else if (size >= 2 || team?.keywords) block = t('cantTarget');
   }
 
-  return (
-    <Sheet side title={p.name} onClose={props.onClose}>
-      <p className="bs-meta">{[p.major, p.className].filter(Boolean).join(' · ')}</p>
-      <div className="chips" style={{ marginTop: 14 }}>
-        {p.skills.length ? p.skills.map((s) => <span className="chip" key={s}>{s}</span>) : <span className="muted" style={{ fontSize: 13 }}>{t('noSkills')}</span>}
-      </div>
-      <div className="bs-team">
-        {team ? (
-          <>
-            <span className="chip chip-green">{t('inTeam', { name: team.name })}</span>
-            <span className="muted mono" style={{ fontSize: 12 }}>{size}/2 · {size >= 2 ? t('teamFull') : t('teamOpen')}</span>
-          </>
-        ) : <span className="chip chip-green">{t('solo')}</span>}
-      </div>
-      {team && team.members.length > 1 && (
-        <p className="bs-mates">{team.members.map((m) => m.name + (m.isCaptain ? ` (${tc('common.captain')})` : '')).join(' · ')}</p>
-      )}
-      {team?.keywords && <div style={{ marginTop: 14 }}><Triad result={team.keywords} /></div>}
+  const meta = [p.major, p.className].filter(Boolean).join(' · ');
+  const teamBadge = team
+    ? team.keywords
+      ? `${size}/2 · ${t('teamDrawn')}`
+      : size >= 2
+        ? `${size}/2 · ${t('teamFull')}`
+        : `${size}/2 · ${t('teamOpen')}`
+    : t('solo');
+  const showFooter = isSelf || !!received || !!sent || !block || (!!block && !targetAlreadyClosed);
 
-      <div className="bs-actions">
-        {isSelf ? (
-          <button type="button" className="btn btn-block" onClick={props.onOpenTeam}><Icon name="team" size={16} />{t('thisIsYou')} · {t('myTeam')}</button>
-        ) : isMate ? (
-          <div className="notice">{t('teammate')}</div>
-        ) : received ? (
-          <>
-            <p className="bs-note">{t('theyInvited', { name: received.fromName, team: received.teamName })}</p>
-            <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={() => props.onAccept(received)}>{t('acceptFrom')}</button>
-          </>
-        ) : sent ? (
-          <button type="button" className="btn btn-block" disabled={props.busy} onClick={() => props.onCancel(sent)}>{t('invited')} · {t('cancelInvite')}</button>
-        ) : block ? (
-          <p className="bs-note">{block}</p>
-        ) : (
-          <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={props.onInvite}>
-            <Icon name="userPlus" size={16} />{t('inviteFull')}
-          </button>
+  return (
+    <Sheet className="bs-modal" onClose={props.onClose}>
+      {/* ① Identity header: planet circular avatar + name + major/class */}
+      <header className="bs-head">
+        <div
+          className="bs-ava"
+          data-accent={isSelf || isMate || targetOpen || undefined}
+          style={{ backgroundPosition: `${(avCol / 5) * 100}% ${(avRow / 2) * 100}%` }}
+          aria-hidden="true"
+        />
+        <div className="bs-id">
+          <div className="bs-name-row">
+            <h2 className="bs-name">{p.name}</h2>
+            {isSelf && <span className="bs-role mono">{t('thisIsYou')}</span>}
+            {isMate && <span className="bs-role mono">{t('teammate')}</span>}
+          </div>
+          {meta && <p className="bs-meta">{meta}</p>}
+        </div>
+      </header>
+
+      {/* Optional compact skill pills (omitted if empty) */}
+      {p.skills.length > 0 && (
+        <div className="bs-skills">
+          {p.skills.map((s) => <span className="bs-skill" key={s}>{s}</span>)}
+        </div>
+      )}
+
+      {/* ② Unified Team & Topic bento sub-card */}
+      <section className="bs-box" data-open={targetOpen || undefined}>
+        <div className="bs-box-top">
+          <div className="bs-team-name">
+            <i className="bs-dot" data-open={targetOpen || undefined} />
+            <strong>{team ? team.name : t('solo')}</strong>
+          </div>
+          <span className="bs-status mono" data-open={targetOpen || undefined}>
+            {team ? teamBadge : t('filterOpen')}
+          </span>
+        </div>
+
+        {team && (
+          <p className="bs-mates">
+            {team.members.map((m) => m.name + (m.isCaptain ? ` (${tc('common.captain')})` : '')).join(' · ')}
+          </p>
         )}
-      </div>
+
+        {team?.keywords && <CompactTopic result={team.keywords} />}
+      </section>
+
+      {/* ③ Clean action footer (only shown when actionable or explaining caller restriction) */}
+      {showFooter && (
+        <div className="bs-actions">
+          {isSelf ? (
+            <button type="button" className="btn btn-block" onClick={props.onOpenTeam}>
+              <Icon name="team" size={16} />{t('myTeam')}
+            </button>
+          ) : received ? (
+            <>
+              <p className="bs-invite-msg">{t('theyInvited', { name: received.fromName, team: received.teamName })}</p>
+              <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={() => props.onAccept(received)}>
+                {t('acceptFrom')}
+              </button>
+            </>
+          ) : sent ? (
+            <button type="button" className="btn btn-block" disabled={props.busy} onClick={() => props.onCancel(sent)}>
+              {t('invited')} · {t('cancelInvite')}
+            </button>
+          ) : block ? (
+            <p className="bs-note">{block}</p>
+          ) : (
+            <button type="button" className="btn btn-primary btn-block" disabled={props.busy} onClick={props.onInvite}>
+              <Icon name="userPlus" size={16} />{t('inviteFull')}
+            </button>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -826,7 +895,7 @@ function TeamPanel(props: {
   const soloCaptain = !!team && team.members.length === 1;
 
   return (
-    <Sheet side title={t('teamTitle')} onClose={props.onClose}>
+    <Sheet className="tp-modal" title={t('teamTitle')} onClose={props.onClose}>
       {me.invitesIn.length > 0 && (
         <section className="tp-sec">
           <h3 className="tp-h mono">{t('incoming')}</h3>
@@ -870,10 +939,10 @@ function TeamPanel(props: {
             {team.members.length < 2 && !team.keywords && <li className="tp-empty">{t('waitingMate')}</li>}
           </ul>
           {team.keywords ? (
-            <>
+            <div className="tp-topic-wrap">
+              <CompactTopic result={team.keywords} />
               <p className="tp-hint">{t('locked')}</p>
-              <div style={{ marginTop: 12 }}><Triad result={team.keywords} /></div>
-            </>
+            </div>
           ) : (
             <div className="tp-row">
               {props.drawOpen && <Link to="/draw" className="btn btn-primary" style={{ flex: 1 }}>{isCaptain ? t('goDraw') : t('waitDraw')}</Link>}

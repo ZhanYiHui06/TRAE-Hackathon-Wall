@@ -410,25 +410,26 @@ button.chip:active { transform: scale(0.96); }
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(2, 3, 5, 0.72);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 3, 5, 0.58);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   animation: fade-in var(--d-2) both;
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
 .sheet {
+  position: relative;
   width: 100%;
   max-width: 520px;
   max-height: min(88vh, 88dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--bg-1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.006)), rgba(11, 13, 17, 0.94);
   border: 1px solid var(--line-2);
   border-bottom: 0;
-  border-radius: 18px 18px 0 0;
-  padding: 10px 22px calc(24px + var(--safe-b));
+  border-radius: 20px 20px 0 0;
+  padding: 12px 22px calc(24px + var(--safe-b));
   animation: sheet-up var(--d-4) var(--ease-out) both;
   box-shadow: var(--spec), 0 60px 0 var(--bg-1);
   will-change: transform;
@@ -438,11 +439,12 @@ button.chip:active { transform: scale(0.96); }
 .sheet-title { font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
 .sheet-close { flex: none; width: 32px; height: 32px; margin: -4px -6px 0 0; border: 1px solid transparent; background: none; color: var(--tx-3); border-radius: var(--r-xs); display: grid; place-items: center; transition: background-color var(--d-2), color var(--d-2); }
 .sheet-close:hover { color: var(--tx-1); background: rgba(255, 255, 255, 0.08); }
+.sheet-close-float { position: absolute; top: 14px; right: 14px; margin: 0; border-radius: 999px; }
 @media (min-width: 720px) {
   .sheet-backdrop { align-items: center; padding: 24px; }
-  .sheet { border-bottom: 1px solid var(--line-2); border-radius: var(--r-lg); padding-bottom: 24px; animation-name: pop-in; animation-duration: var(--d-3); box-shadow: var(--spec), 0 28px 80px rgba(0, 0, 0, 0.72); }
+  .sheet { border-bottom: 1px solid var(--line-2); border-radius: 20px; padding: 22px 24px 24px; animation-name: pop-in; animation-duration: var(--d-3); box-shadow: var(--spec), 0 32px 96px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(50, 240, 140, 0.06); }
   .sheet-grip { display: none; }
-  .sheet-head { margin-top: 6px; }
+  .sheet-head { margin-top: 0; }
 }
 @media (min-width: 1024px) {
   .sheet-backdrop[data-side] { justify-content: flex-end; align-items: stretch; padding: 12px; background: rgba(2, 3, 5, 0.52); }

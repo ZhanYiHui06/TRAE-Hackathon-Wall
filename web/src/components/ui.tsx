@@ -93,7 +93,7 @@ export function TopBar({ children, to }: { children?: ReactNode; to?: string }) 
 }
 
 /* ───────── Sheet ───────── */
-export function Sheet({ title, onClose, children, side }: { title?: ReactNode; onClose: () => void; children: ReactNode; side?: boolean }) {
+export function Sheet({ title, onClose, children, side, className }: { title?: ReactNode; onClose: () => void; children: ReactNode; side?: boolean; className?: string }) {
   const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -102,14 +102,20 @@ export function Sheet({ title, onClose, children, side }: { title?: ReactNode; o
   }, [onClose]);
   return (
     <div className="sheet-backdrop" data-side={side || undefined} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-modal="true">
+      <div className={`sheet${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true">
         <div className="sheet-grip" />
-        <div className="sheet-head">
-          <div className="sheet-title">{title}</div>
-          <button type="button" className="sheet-close" onClick={onClose} aria-label={t('common.close')}>
+        {title !== undefined ? (
+          <div className="sheet-head">
+            <div className="sheet-title">{title}</div>
+            <button type="button" className="sheet-close" onClick={onClose} aria-label={t('common.close')}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="sheet-close sheet-close-float" onClick={onClose} aria-label={t('common.close')}>
             <Icon name="close" size={18} />
           </button>
-        </div>
+        )}
         {children}
       </div>
     </div>
