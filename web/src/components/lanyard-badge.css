@@ -7,7 +7,12 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   animation: fade-in var(--d-2) both;
+  transition: opacity 280ms var(--ease-out);
   overflow: hidden;
+}
+.lanyard-backdrop[data-out="true"] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .lanyard-pendulum {

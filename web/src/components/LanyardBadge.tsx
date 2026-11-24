@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './ui';
 import { useT } from '../i18n';
 import './lanyard-badge.css';
@@ -23,18 +23,35 @@ type Props = {
  *  - Joint 2 (swivel metal clasp → laminated badge card): phase-lagged whip swing + 3D twistY/tiltX +
  *    live holographic foil glare driven by the instantaneous 3D angles.
  *  - Interactive: hover tilts gently in 3D; grab & drag any non-button area of the badge to flick it!
+ *  - Retract exit: closing yanks the lanyard briskly upward off the top of the viewport with trailing whip.
  */
 export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', badgeStatus, serial }: Props) {
   const t = useT();
+  const backdropRef = useRef<HTMLDivElement>(null);
   const pendulumRef = useRef<HTMLDivElement>(null);
   const strapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const [exiting, setExiting] = useState(false);
+  const exitAtRef = useRef<number | null>(null);
+
+  const triggerClose = useCallback(() => {
+    if (exitAtRef.current !== null) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onCloseRef.current();
+      return;
+    }
+    exitAtRef.current = performance.now();
+    setExiting(true);
+  }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') triggerClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [triggerClose]);
 
   useEffect(() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,8 +87,11 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
     let dragOffY = 0;
     let raf = 0;
     let last = performance.now();
+    let exitKickApplied = false;
+    let exitDone = false;
 
     const onDown = (e: PointerEvent) => {
+      if (exitAtRef.current !== null) return;
       if (e.button && e.button !== 0) return;
       if ((e.target as HTMLElement).closest('button, a, input, textarea, select')) return;
       dragging = true;
@@ -85,6 +105,7 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
     };
 
     const onMove = (e: PointerEvent) => {
+      if (exitAtRef.current !== null) return;
       if (dragging && e.pointerId === dragId) {
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
@@ -133,6 +154,58 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
     const tick = (now: number) => {
       const dt = Math.min(0.032, (now - last) / 1000);
       last = now;
+
+      const exitAt = exitAtRef.current;
+      if (exitAt !== null) {
+        // ─── Retracting Exit: Yank lanyard upward & whip the badge cleanly off the top edge ───
+        dragging = false;
+        const elapsed = (now - exitAt) / 1000;
+        if (!exitKickApplied) {
+          exitKickApplied = true;
+          const kickDir = s.sa >= 0 ? 1 : -1;
+          // Crisp tiny pre-tug & trailing pendulum whip as the strap yanks upward
+          s.vy = 260;
+          s.vsa += 95 * kickDir;
+          s.vca -= 210 * kickDir;
+          s.vry += 240 * kickDir;
+          s.vrx += 230;
+        }
+
+        // First 55ms: brief taut pre-tug downward impulse; then strong upward yank acceleration!
+        const ay = elapsed < 0.055 ? 2400 : -15500;
+        s.vy += ay * dt;
+        s.y += s.vy * dt;
+
+        // Trailing angular inertia while flying up
+        s.vsa += (-60 * s.sa - 5.5 * s.vsa) * dt;
+        s.sa += s.vsa * dt;
+        s.vca += (-75 * s.ca - 5.0 * s.vca) * dt;
+        s.ca += s.vca * dt;
+        s.vry += (-40 * s.ry - 4.5 * s.vry) * dt;
+        s.ry += s.vry * dt;
+        s.vrx += (-55 * (s.rx - 22) - 5.5 * s.vrx) * dt;
+        s.rx += s.vrx * dt;
+
+        const stretch = elapsed < 0.07 ? 1 + Math.min(0.14, elapsed * 2.2) : 0.94;
+        pend.style.transform = `translate3d(-50%, ${s.y.toFixed(2)}px, 0) rotate(${s.sa.toFixed(2)}deg)`;
+        strap.style.transform = `scaleY(${stretch.toFixed(3)})`;
+        card.style.transform = `rotateZ(${s.ca.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg) rotateX(${s.rx.toFixed(2)}deg)`;
+
+        const gx = 50 + s.ry * 1.9 + s.ca * 0.8;
+        const gy = 45 - s.rx * 2.1;
+        card.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+        card.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+        card.style.setProperty('--sheen', '0.68');
+
+        const exitLimit = -(window.innerHeight * 0.88 + 320);
+        if ((s.y <= exitLimit || elapsed >= 0.36) && !exitDone) {
+          exitDone = true;
+          onCloseRef.current();
+          return;
+        }
+        raf = requestAnimationFrame(tick);
+        return;
+      }
 
       if (!dragging) {
         // 1. Vertical drop spring (taut lanyard snap with crisp slight bounce)
@@ -191,8 +264,10 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
 
   return (
     <div
+      ref={backdropRef}
       className="lanyard-backdrop"
-      onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      data-out={exiting || undefined}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) triggerClose(); }}
     >
       <div className="lanyard-pendulum" ref={pendulumRef}>
         {/* Woven TRAE nylon lanyard strap anchored to top of screen */}
@@ -222,7 +297,7 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
             <div className="lanyard-slot" aria-hidden="true" />
             <div className="lanyard-top-r">
               {badgeStatus && <span className="lanyard-pill mono" data-accent={accent || undefined}>{badgeStatus}</span>}
-              <button type="button" className="lanyard-close" onClick={onClose} aria-label={t('common.close')}>
+              <button type="button" className="lanyard-close" onClick={triggerClose} aria-label={t('common.close')}>
                 <Icon name="close" size={16} />
               </button>
             </div>
