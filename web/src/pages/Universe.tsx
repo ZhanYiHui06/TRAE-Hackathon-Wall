@@ -5,6 +5,7 @@ import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i1
 import { useMeLive } from '../live';
 import { throttle } from '../sse';
 import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from '../types';
+import { GlowBorder } from '../components/GlowBorder';
 import { Icon, Loading, Sheet, TopBar, toast } from '../components/ui';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
 import { hash32, type UniverseEngine } from '../universe/engine';
@@ -405,15 +406,17 @@ export default function Universe() {
             <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
           </button>
         </div>
-        <div className="hub-search">
-          <Icon name="search" size={16} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
-          {q && (
-            <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
-              <Icon name="close" size={14} />
-            </button>
-          )}
-        </div>
+        <GlowBorder className="hub-search-glow" radius={10}>
+          <div className="hub-search">
+            <Icon name="search" size={16} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
+            {q && (
+              <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
+                <Icon name="close" size={14} />
+              </button>
+            )}
+          </div>
+        </GlowBorder>
       </div>
 
       {view === 'globe' ? (

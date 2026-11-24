@@ -51,9 +51,12 @@
   backdrop-filter: blur(16px);
   box-shadow: var(--spec), 0 12px 30px rgba(0, 0, 0, 0.45);
 }
-.hub-cmd .hub-search {
+.hub-cmd .hub-search-glow {
   flex: 1;
   min-width: 200px;
+}
+.hub-cmd .hub-search {
+  width: 100%;
   background: rgba(12, 14, 18, 0.86);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -125,7 +128,7 @@
   color: var(--tx-3);
   transition: border-color var(--d-2), box-shadow var(--d-2);
 }
-.hub-search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(50, 240, 140, 0.12); color: var(--green); }
+.hub-search:focus-within { border-color: transparent; background: rgba(12, 14, 18, 0.94); color: var(--green); }
 .hub-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--tx-1); font-size: 14.5px; }
 @media (max-width: 720px) { .hub-search input { font-size: 16px; } }
 .hub-search input::placeholder { color: var(--tx-4); }
@@ -580,7 +583,7 @@
 .hub-globe-rail button:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 719px) {
   .hub-cmd { top: calc(62px + var(--safe-t)); gap: 8px; }
-  .hub-cmd .hub-search { flex-basis: 100%; min-width: 0; }
+  .hub-cmd .hub-search-glow { flex-basis: 100%; min-width: 0; }
   .hub-scrim { height: calc(168px + var(--safe-t)); }
   .hub-main { padding-top: 112px; padding-left: 14px; padding-right: 14px; }
   .hub-count { display: none; }
