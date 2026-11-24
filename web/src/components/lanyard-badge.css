@@ -1,24 +1,34 @@
 /* ───────── 3D Physical Lanyard Builder Pass ("甩工牌") ───────── */
-.lanyard-backdrop {
+.lanyard-root {
   position: fixed;
   inset: 0;
   z-index: 65;
+  overflow: hidden;
+}
+.lanyard-root[data-out="true"] {
+  pointer-events: none;
+}
+
+.lanyard-backdrop {
+  position: absolute;
+  inset: 0;
   background: rgba(2, 3, 5, 0.56);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  animation: fade-in var(--d-2) both;
-  transition: opacity 280ms var(--ease-out);
-  overflow: hidden;
+  animation: lanyard-bg-in 200ms var(--ease-out) forwards;
 }
 .lanyard-backdrop[data-out="true"] {
-  opacity: 0;
+  animation: lanyard-bg-out 340ms var(--ease-out) forwards;
   pointer-events: none;
 }
+@keyframes lanyard-bg-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lanyard-bg-out { from { opacity: 1; } to { opacity: 0; } }
 
 .lanyard-pendulum {
   position: fixed;
   top: -18px;
   left: 50%;
+  z-index: 66;
   transform: translate3d(-50%, 0, 0);
   transform-origin: 50% 0%;
   display: flex;

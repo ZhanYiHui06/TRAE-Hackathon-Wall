@@ -159,34 +159,34 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
       if (exitAt !== null) {
         // ─── Retracting Exit: Yank lanyard upward & whip the badge cleanly off the top edge ───
         dragging = false;
-        const elapsed = (now - exitAt) / 1000;
+        const elapsed = Math.max(0, (now - exitAt) / 1000);
         if (!exitKickApplied) {
           exitKickApplied = true;
           const kickDir = s.sa >= 0 ? 1 : -1;
-          // Crisp tiny pre-tug & trailing pendulum whip as the strap yanks upward
-          s.vy = 260;
-          s.vsa += 95 * kickDir;
-          s.vca -= 210 * kickDir;
-          s.vry += 240 * kickDir;
-          s.vrx += 230;
+          // Crisp tactile pre-tug & trailing pendulum whip as someone yanks the top of the strap
+          s.vy = 280;
+          s.vsa += 80 * kickDir;
+          s.vca -= 240 * kickDir;
+          s.vry += 280 * kickDir;
+          s.vrx += 260;
         }
 
-        // First 55ms: brief taut pre-tug downward impulse; then strong upward yank acceleration!
-        const ay = elapsed < 0.055 ? 2400 : -15500;
+        // First 85ms: brief taut pre-tug; then brisk smooth upward retraction off the top edge!
+        const ay = elapsed < 0.085 ? 1800 : -11800;
         s.vy += ay * dt;
         s.y += s.vy * dt;
 
-        // Trailing angular inertia while flying up
-        s.vsa += (-60 * s.sa - 5.5 * s.vsa) * dt;
+        // Trailing angular inertia while flying upward
+        s.vsa += (-52 * s.sa - 4.8 * s.vsa) * dt;
         s.sa += s.vsa * dt;
-        s.vca += (-75 * s.ca - 5.0 * s.vca) * dt;
+        s.vca += (-65 * s.ca - 4.2 * s.vca) * dt;
         s.ca += s.vca * dt;
-        s.vry += (-40 * s.ry - 4.5 * s.vry) * dt;
+        s.vry += (-36 * s.ry - 4.0 * s.vry) * dt;
         s.ry += s.vry * dt;
-        s.vrx += (-55 * (s.rx - 22) - 5.5 * s.vrx) * dt;
+        s.vrx += (-52 * (s.rx - 26) - 5.0 * s.vrx) * dt;
         s.rx += s.vrx * dt;
 
-        const stretch = elapsed < 0.07 ? 1 + Math.min(0.14, elapsed * 2.2) : 0.94;
+        const stretch = elapsed < 0.095 ? 1 + Math.min(0.16, elapsed * 1.9) : 0.92;
         pend.style.transform = `translate3d(-50%, ${s.y.toFixed(2)}px, 0) rotate(${s.sa.toFixed(2)}deg)`;
         strap.style.transform = `scaleY(${stretch.toFixed(3)})`;
         card.style.transform = `rotateZ(${s.ca.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg) rotateX(${s.rx.toFixed(2)}deg)`;
@@ -195,10 +195,10 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
         const gy = 45 - s.rx * 2.1;
         card.style.setProperty('--gx', `${gx.toFixed(1)}%`);
         card.style.setProperty('--gy', `${gy.toFixed(1)}%`);
-        card.style.setProperty('--sheen', '0.68');
+        card.style.setProperty('--sheen', '0.72');
 
-        const exitLimit = -(window.innerHeight * 0.88 + 320);
-        if ((s.y <= exitLimit || elapsed >= 0.36) && !exitDone) {
+        const exitLimit = -(window.innerHeight + 240);
+        if ((s.y <= exitLimit || elapsed >= 0.48) && !exitDone) {
           exitDone = true;
           onCloseRef.current();
           return;
@@ -263,12 +263,15 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
   }, []);
 
   return (
-    <div
-      ref={backdropRef}
-      className="lanyard-backdrop"
-      data-out={exiting || undefined}
-      onPointerDown={(e) => { if (e.target === e.currentTarget) triggerClose(); }}
-    >
+    <div className="lanyard-root" data-out={exiting || undefined}>
+      {/* Separate backdrop sibling so fading the blur/scrim never makes the ascending badge invisible */}
+      <div
+        ref={backdropRef}
+        className="lanyard-backdrop"
+        data-out={exiting || undefined}
+        onPointerDown={triggerClose}
+      />
+
       <div className="lanyard-pendulum" ref={pendulumRef}>
         {/* Woven TRAE nylon lanyard strap anchored to top of screen */}
         <div className="lanyard-strap" ref={strapRef} aria-hidden="true">
