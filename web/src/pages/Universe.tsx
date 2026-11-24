@@ -182,11 +182,11 @@ const useL = createT({
   },
 });
 
-function initials(name: string) {
-  const s = name.trim();
-  if (!s) return '?';
-  if (/^[a-zA-Z]/.test(s)) return s.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  return s.slice(-2);
+function avatarPos(id: string) {
+  const idx = hash32(id) % 18;
+  const col = idx % 6;
+  const row = Math.floor(idx / 6);
+  return `${(col / 5) * 100}% ${(row / 2) * 100}%`;
 }
 
 export default function Universe() {
@@ -378,6 +378,11 @@ export default function Universe() {
     else if (team.keywords) cta = { to: '/draw', label: t('viewTopic') };
   }
 
+  const switchView = useCallback((next: 'globe' | 'builders' | 'teams') => {
+    setView(next);
+    if (next !== 'globe') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
   return (
     <div className="page hub" data-view={view}>
       <TopBar to="/universe">
@@ -385,6 +390,31 @@ export default function Universe() {
           <i />{tc(`phase.${phase}`)}
         </span>
       </TopBar>
+
+      {/* Persistent fixed top command bar — stays pixel-locked across Globe / Builders / Teams */}
+      {view !== 'globe' && <div className="hub-scrim" aria-hidden="true" />}
+      <div className="hub-cmd">
+        <div className="hub-seg" role="tablist">
+          <button type="button" role="tab" aria-selected={view === 'globe'} onClick={() => switchView('globe')}>
+            <Icon name="globe" size={14} />{t('tabGlobe')}
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'builders'} onClick={() => switchView('builders')}>
+            <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={view === 'teams'} onClick={() => switchView('teams')}>
+            <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
+          </button>
+        </div>
+        <div className="hub-search">
+          <Icon name="search" size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
+          {q && (
+            <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
+              <Icon name="close" size={14} />
+            </button>
+          )}
+        </div>
+      </div>
 
       {view === 'globe' ? (
         <main className="hub-globe">
@@ -399,30 +429,6 @@ export default function Universe() {
             onSelect={(id) => setSelected(id)}
             engineRef={engineRef}
           />
-
-          {/* floating command bar: view switcher + search */}
-          <div className="hub-globe-bar">
-            <div className="hub-seg" role="tablist">
-              <button type="button" role="tab" aria-selected="true">
-                <Icon name="globe" size={14} />{t('tabGlobe')}
-              </button>
-              <button type="button" role="tab" aria-selected="false" onClick={() => setView('builders')}>
-                <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
-              </button>
-              <button type="button" role="tab" aria-selected="false" onClick={() => setView('teams')}>
-                <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
-              </button>
-            </div>
-            <div className="hub-search">
-              <Icon name="search" size={16} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
-              {q && (
-                <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
-                  <Icon name="close" size={14} />
-                </button>
-              )}
-            </div>
-          </div>
 
           {offline && <p className="notice notice-warm hub-globe-offline">{tc('common.offline')}</p>}
 
@@ -456,28 +462,6 @@ export default function Universe() {
         </main>
       ) : (
       <main className="hub-main">
-        {/* Hero Header + Stats + View Switch */}
-        <section className="hub-hero">
-          <div className="hub-hero-left">
-            <div className="eyebrow">{t('eyebrow')}</div>
-            <h1 className="h-xl">{t('title')}</h1>
-          </div>
-          <div className="hub-stats">
-            <div className="hub-stat">
-              <b className="mono">{people?.length ?? 0}</b>
-              <span>{t('statBuilders')}</span>
-            </div>
-            <div className="hub-stat">
-              <b className="mono">{teams?.length ?? 0}</b>
-              <span>{t('statTeams')}</span>
-            </div>
-            <div className="hub-stat" data-accent="green">
-              <b className="mono">{freeCount}</b>
-              <span>{t('statFree')}</span>
-            </div>
-          </div>
-        </section>
-
         {offline && <p className="notice notice-warm hub-banner">{tc('common.offline')}</p>}
 
         {/* Incoming invites urgent callout */}
@@ -493,32 +477,8 @@ export default function Universe() {
           </div>
         )}
 
-        {/* Command Toolbar: View Switcher + Search + Skill Filters */}
-        <section className="hub-bar">
-          <div className="hub-bar-top">
-            <div className="hub-seg" role="tablist">
-              <button type="button" role="tab" aria-selected="false" onClick={() => setView('globe')}>
-                <Icon name="globe" size={14} />{t('tabGlobe')}
-              </button>
-              <button type="button" role="tab" aria-selected={view === 'builders'} onClick={() => setView('builders')}>
-                <Icon name="grid" size={14} />{t('tabBuilders')}<span className="mono">{people?.length ?? 0}</span>
-              </button>
-              <button type="button" role="tab" aria-selected={view === 'teams'} onClick={() => setView('teams')}>
-                <Icon name="team" size={14} />{t('tabTeams')}<span className="mono">{teams?.length ?? 0}</span>
-              </button>
-            </div>
-
-            <div className="hub-search">
-              <Icon name="search" size={16} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} enterKeyHint="search" aria-label={t('searchPh')} />
-              {q && (
-                <button type="button" className="hub-search-x" onClick={() => setQ('')} aria-label={tc('common.close')}>
-                  <Icon name="close" size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-
+        {/* Lightweight filter & inline count bar right beneath the fixed command bar */}
+        <div className="hub-subbar">
           <div className="hub-filters">
             <button type="button" className="hub-pill" data-on={statusFilter === 'all' && !skillFilter}
               onClick={() => { setStatusFilter('all'); setSkillFilter(''); }}>
@@ -526,7 +486,7 @@ export default function Universe() {
             </button>
             <button type="button" className="hub-pill" data-on={statusFilter === 'open'}
               onClick={() => setStatusFilter((s) => (s === 'open' ? 'all' : 'open'))}>
-              <i className="hub-pill-dot" />{t('filterOpen')}
+              <i className="hub-pill-dot" />{t('filterOpen')}<span className="mono">{freeCount}</span>
             </button>
             {view === 'builders' && topSkills.map((sk) => (
               <button type="button" key={sk} className="hub-pill" data-on={skillFilter === sk}
@@ -535,7 +495,12 @@ export default function Universe() {
               </button>
             ))}
           </div>
-        </section>
+          <span className="hub-count mono">
+            {view === 'builders'
+              ? `${filteredPeople.length} / ${people?.length ?? 0}`
+              : `${filteredTeams.length} / ${teams?.length ?? 0}`}
+          </span>
+        </div>
 
         {/* Main Roster Content */}
         {!people || !teams ? (
@@ -561,7 +526,12 @@ export default function Universe() {
                 return (
                   <article className="bcard" key={p.id} data-kind={statusKind} onClick={() => setSelected(p.id)}>
                     <div className="bcard-head">
-                      <div className="bcard-ava mono" data-kind={statusKind}>{initials(p.name)}</div>
+                      <div
+                        className="bcard-ava"
+                        data-kind={statusKind}
+                        style={{ backgroundPosition: avatarPos(p.id) }}
+                        aria-hidden="true"
+                      />
                       <div className="bcard-id">
                         <div className="bcard-name-row">
                           <strong>{p.name}</strong>
@@ -646,7 +616,11 @@ export default function Universe() {
                   <div className="tcard-slots">
                     {tm.members.map((m) => (
                       <button type="button" key={m.id} className="tcard-member" onClick={() => setSelected(m.id)}>
-                        <span className="tcard-m-ava mono">{initials(m.name)}</span>
+                        <span
+                          className="tcard-m-ava"
+                          style={{ backgroundPosition: avatarPos(m.id) }}
+                          aria-hidden="true"
+                        />
                         <span className="tcard-m-nm">{m.name}</span>
                         {m.isCaptain && <span className="tcard-cap-tag mono">{tc('common.captain')}</span>}
                       </button>
@@ -656,13 +630,7 @@ export default function Universe() {
                     )}
                   </div>
 
-                  {tm.keywords && (
-                    <div className="tcard-kws">
-                      {CATEGORIES.map((c) => (
-                        <span className="tcard-kw" data-cat={c} key={c}>{kwText(tm.keywords![c], lang)}</span>
-                      ))}
-                    </div>
-                  )}
+                  {tm.keywords && <CompactTopic result={tm.keywords} />}
                 </article>
               );
             })}
