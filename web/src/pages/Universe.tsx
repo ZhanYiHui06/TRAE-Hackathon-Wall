@@ -6,6 +6,7 @@ import { useMeLive } from '../live';
 import { throttle } from '../sse';
 import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from '../types';
 import { GlowBorder } from '../components/GlowBorder';
+import { LanyardBadge } from '../components/LanyardBadge';
 import { Icon, Loading, Sheet, TopBar, toast } from '../components/ui';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
 import { hash32, type UniverseEngine } from '../universe/engine';
@@ -770,19 +771,25 @@ function BuilderSheet(props: {
         : `${size}/2 · ${t('teamOpen')}`
     : t('solo');
   const showFooter = isSelf || !!received || !!sent || !block || (!!block && !targetAlreadyClosed);
+  const serial = `NTU-26 // #${String((hash32(p.id) % 899) + 100)}`;
 
   return (
-    <Sheet className="bs-modal" onClose={props.onClose}>
-      {/* ① Identity header: planet circular avatar + name + major/class */}
-      <header className="bs-head">
+    <LanyardBadge
+      onClose={props.onClose}
+      accent={isSelf || isMate || targetOpen}
+      tag="TRAE PASS"
+      serial={serial}
+    >
+      {/* ① Vertical Badge Identity Centerpiece */}
+      <header className="bs-badge-head">
         <div
-          className="bs-ava"
+          className="bs-ava bs-ava-lg"
           data-accent={isSelf || isMate || targetOpen || undefined}
           style={{ backgroundPosition: `${(avCol / 5) * 100}% ${(avRow / 2) * 100}%` }}
           aria-hidden="true"
         />
-        <div className="bs-id">
-          <div className="bs-name-row">
+        <div className="bs-badge-id">
+          <div className="bs-name-row bs-name-center">
             <h2 className="bs-name">{p.name}</h2>
             {isSelf && <span className="bs-role mono">{t('thisIsYou')}</span>}
             {isMate && <span className="bs-role mono">{t('teammate')}</span>}
@@ -791,9 +798,9 @@ function BuilderSheet(props: {
         </div>
       </header>
 
-      {/* Optional compact skill pills (omitted if empty) */}
+      {/* Optional compact skill pills (centered, omitted if empty) */}
       {p.skills.length > 0 && (
-        <div className="bs-skills">
+        <div className="bs-skills bs-skills-center">
           {p.skills.map((s) => <span className="bs-skill" key={s}>{s}</span>)}
         </div>
       )}
@@ -846,7 +853,7 @@ function BuilderSheet(props: {
           )}
         </div>
       )}
-    </Sheet>
+    </LanyardBadge>
   );
 }
 
