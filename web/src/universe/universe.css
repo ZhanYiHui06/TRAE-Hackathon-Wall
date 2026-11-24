@@ -1,12 +1,11 @@
-.uni-stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg-0); contain: strict; }
+.uni-stage { position: absolute; inset: 0; overflow: hidden; background: #000000; contain: strict; }
 .uni-nebula {
   position: absolute; inset: -20%;
   pointer-events: none;
   background:
-    radial-gradient(46% 34% at 50% 40%, rgba(50, 240, 140, 0.05), transparent 70%),
-    radial-gradient(38% 30% at 24% 62%, rgba(16, 185, 129, 0.04), transparent 70%),
-    radial-gradient(32% 26% at 76% 26%, rgba(56, 189, 248, 0.03), transparent 70%),
-    radial-gradient(120% 90% at 50% 118%, rgba(50, 240, 140, 0.04), transparent 55%);
+    radial-gradient(42% 30% at 50% 34%, rgba(50, 240, 140, 0.022), transparent 70%),
+    radial-gradient(34% 26% at 76% 24%, rgba(56, 189, 248, 0.014), transparent 70%),
+    radial-gradient(110% 80% at 50% 116%, rgba(50, 240, 140, 0.018), transparent 55%);
 }
 /* engineering dot grid, fading out toward the horizon */
 .uni-grid {
@@ -14,11 +13,17 @@
   pointer-events: none;
   background-image: var(--calico);
   background-size: 32px 32px;
-  opacity: 0.05;
-  -webkit-mask-image: radial-gradient(85% 85% at 50% 45%, #000, transparent 78%);
-  mask-image: radial-gradient(85% 85% at 50% 45%, #000, transparent 78%);
+  opacity: 0.028;
+  -webkit-mask-image: radial-gradient(85% 85% at 50% 42%, #000, transparent 74%);
+  mask-image: radial-gradient(85% 85% at 50% 42%, #000, transparent 74%);
 }
 .uni-stars { position: absolute; pointer-events: none; will-change: transform; }
+.uni-gl {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  pointer-events: none;
+}
 .uni-canvas {
   position: absolute; inset: 0;
   width: 100%; height: 100%;

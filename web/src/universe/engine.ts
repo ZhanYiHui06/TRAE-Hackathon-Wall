@@ -1,21 +1,23 @@
 import type { PublicParticipant, PublicTeam } from '../types';
+import { AsciiGlobe } from './globeGL';
 
 /**
- * TRAE Dotted-Matrix Horizon Planet — 3D space-horizon dot-matrix globe with nonlinear dot ↔ avatar morphing.
+ * TRAE Procedural ASCII-Art Horizon Planet — WebGL raycasted virtual-continent ASCII globe over a
+ * deep black space horizon, paired with a Canvas-2D overlay for nonlinear dot ↔ circular-avatar
+ * morphing, team arcs, arrival ripples & collision-culled name pills.
  *
  * Visual language:
- * - Pitch-black space void (#000000) with crisp pixel stars and a restrained TRAE-emerald (#32F08C) horizon rim.
- * - Massive curved 3D sphere occupying the middle-lower screen, constructed from ~3,000 crisp square pixel-dots
- *   modulated into organic TRAE-poster continental/diagonal dot-matrix clusters (slate gray + TRAE green accents).
- * - Continuous forward-rolling self-rotation ("由里往外转"): points crest over the upper horizon, glide forward
- *   across the curved dome, and roll down off the bottom edge with a slight axial precession so every builder
- *   naturally cycles through the center spotlight.
+ * - Pitch-black space void with ultra-restrained star dust; the massive globe sits in the
+ *   middle-lower viewport so ~34–38% of the top remains pure breathing deep space.
+ * - The planet is rendered by WebGL (globeGL.ts): a raycasted 3D sphere filled with crisp monospace
+ *   ASCII typography (`· . : - = + * x # % @`) tracing domain-warped procedural virtual continents
+ *   (~62% balanced landmass coverage — zero empty ocean deserts!) with orbital lighting, subtle
+ *   TRAE-emerald (#32F08C) highland data pulses, and a physical Fresnel horizon atmosphere.
+ * - Continuous forward-rolling self-rotation ("由里往外转"): points crest over the upper
+ *   horizon, glide across the dome, and roll off the bottom edge with gentle yaw precession.
  * - Nonlinear Dot ↔ Circular Avatar Morph:
- *     • Cresting the upper horizon: each checked-in builder starts as a glowing TRAE-green pixel dot.
- *     • Entering the mid-dome zone: nonlinearly blooms (easeOutBack spring) from that dot into a crisp circular
- *       3D developer portrait medallion with a subtle hairline ring & name pill.
- *     • Approaching the lower exit (or side limbs): nonlinearly contracts back into a glowing pixel dot before
- *       rolling out of view.
+ *   crest = glowing TRAE dot → easeOutBack bloom into a circular medallion + name pill →
+ *   easeInCubic collapse back into a dot before exiting.
  */
 
 export type UniverseOptions = {
@@ -48,13 +50,6 @@ type Node = {
   la: number;      // 0..1 smoothed label alpha
   label: HTMLCanvasElement | null;
   labelKey: string;
-};
-
-type MatrixDot = {
-  ux: number; uy: number; uz: number;
-  band: number;    // 0 = faint ocean micro-dot, 1 = continent gray, 2 = bright slate, 3 = TRAE green pixel
-  sizeMul: number;
-  phase: number;
 };
 
 type Pair = { aId: string; bId: string; drawn: boolean; ctrl: Vec3; phase: number };
@@ -158,61 +153,6 @@ function matOrtho(m: Mat3): Mat3 {
   const z1 = x2 * y0 - x0 * y2;
   const z2 = x0 * y1 - x1 * y0;
   return [x0, y0, z0, x1, y1, z1, x2, y2, z2];
-}
-
-/**
- * Structured spherical pixel-matrix lattice (~2,900 dots) with organic continental & TRAE diagonal wave density,
- * echoing the iconic TRAE on Campus pixel-matrix poster aesthetic.
- */
-function buildMatrixDots(): MatrixDot[] {
-  const dots: MatrixDot[] = [];
-  const rand = rng(20261124);
-  const latSteps = 66;
-
-  // Deterministic 3D wave/continent field on the unit sphere
-  const field = (x: number, y: number, z: number) => {
-    const a = Math.sin(x * 3.1 + y * 2.4 + z * 1.9) * Math.cos(z * 2.8 - x * 1.7);
-    const b = Math.sin((x - y) * 5.2 + z * 3.4) * 0.55;
-    const c = Math.cos(y * 4.3 + z * 4.1 - x * 2.6) * 0.35;
-    // Diagonal TRAE ribbon harmonics (gives those sweeping dotted diagonal bands!)
-    const ribbon = Math.sin((x * 1.8 + y * 2.3 + z * 1.5) * 3.2) * 0.42;
-    return a + b + c + ribbon;
-  };
-
-  for (let i = 1; i < latSteps; i++) {
-    const lat = -Math.PI / 2 + (i / latSteps) * Math.PI;
-    const y = Math.sin(lat);
-    const r = Math.cos(lat);
-    const lonSteps = Math.max(6, Math.round(r * latSteps * 2.02));
-    const offset = (i % 2) * (Math.PI / lonSteps); // subtle brick offset for crisp matrix rhythm
-    for (let j = 0; j < lonSteps; j++) {
-      const lon = (j / lonSteps) * TAU + offset;
-      const x = Math.cos(lon) * r;
-      const z = Math.sin(lon) * r;
-      const v = field(x, y, z);
-      const jitter = (rand() - 0.5) * 0.28;
-      const score = v + jitter;
-
-      let band = 0;
-      if (score > 0.34) {
-        band = rand() < 0.22 ? 3 : (score > 0.72 ? 2 : 1);
-      } else if (score > -0.18) {
-        band = rand() < 0.42 ? 1 : 0;
-      } else {
-        // Sparse negative-space micro-dots so the black void breathes like the TRAE poster
-        if (rand() < 0.62) continue;
-        band = 0;
-      }
-
-      dots.push({
-        ux: x, uy: y, uz: z,
-        band,
-        sizeMul: band === 3 ? 1.18 : band === 2 ? 1.04 : band === 1 ? 0.92 : 0.66,
-        phase: rand() * TAU,
-      });
-    }
-  }
-  return dots;
 }
 
 /** Evenly spaced unit vectors on the full sphere (Fibonacci sphere) for participant placement. */
@@ -364,7 +304,8 @@ export class UniverseEngine {
   private ro: ResizeObserver;
   private mq: MediaQueryList;
 
-  private matrixDots: MatrixDot[];
+  private glCanvas: HTMLCanvasElement | null = null;
+  private globe: AsciiGlobe | null = null;
   private medallions: HTMLCanvasElement[] | null = null;
   private glowGreen: HTMLCanvasElement;
   private glowCyan: HTMLCanvasElement;
@@ -382,9 +323,26 @@ export class UniverseEngine {
     this.mq = matchMedia('(prefers-reduced-motion: reduce)');
     this.reduced = this.mq.matches;
 
-    this.matrixDots = buildMatrixDots();
     this.glowGreen = paintGlow([50, 240, 140]);
     this.glowCyan = paintGlow([96, 210, 255]);
+
+    // WebGL procedural ASCII-art planet layer, inserted between the starfield canvas and this 2D overlay canvas.
+    // When WebGL is unavailable, the engine falls back to rendering a clean obsidian horizon in Canvas 2D.
+    const glCanvas = document.createElement('canvas');
+    glCanvas.className = 'uni-gl';
+    glCanvas.setAttribute('aria-hidden', 'true');
+    const parent = canvas.parentElement;
+    if (parent) {
+      parent.insertBefore(glCanvas, canvas);
+      const globe = new AsciiGlobe(glCanvas);
+      if (globe.ok) {
+        this.glCanvas = glCanvas;
+        this.globe = globe;
+      } else {
+        globe.dispose();
+        glCanvas.remove();
+      }
+    }
 
     // Load pre-rendered 3D Memoji developer atlas and pre-bake crisp circular medallions
     const img = new Image();
@@ -541,6 +499,10 @@ export class UniverseEngine {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.globe?.dispose();
+    this.globe = null;
+    this.glCanvas?.remove();
+    this.glCanvas = null;
     document.removeEventListener('visibilitychange', this.onVis);
     this.mq.removeEventListener('change', this.onMotionPref);
     if (this.opts.mode === 'interactive') {
@@ -670,6 +632,7 @@ export class UniverseEngine {
     this.W = W; this.H = H; this.dpr = dpr;
     this.canvas.width = Math.round(W * dpr);
     this.canvas.height = Math.round(H * dpr);
+    this.globe?.resize(W, H, dpr);
 
     this.paintFarStars();
     const rand = rng(9917);
@@ -826,98 +789,69 @@ export class UniverseEngine {
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // ─── 1. Pitch-Black Space Void (#000000) ───
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, W, H);
+    const globe = this.globe;
+    const bottomFadeStart = H * (screen ? 0.84 : 0.78);
+    const bottomAmt = screen ? 0.72 : 0.85;
 
-    // Deep-space pixel stars (above horizon, occluded later by planet disc)
-    if (this.stars && this.stars.width > 0) {
-      ctx.drawImage(this.stars, -40, -40, W + 80, H + 80);
+    if (globe) {
+      // ─── WebGL layer: raycasted procedural virtual-continent ASCII art + Fresnel atmosphere ───
+      const cellW = screen ? clamp(Math.round(W / 148), 9, 13) : compact ? 8 : 10;
+      const cellH = Math.round(cellW * 1.28);
+      globe.render({
+        rot: m, cam: CAM_DIST, focal, cx: cx0, cy: cy0,
+        w: W, h: H, dpr, time: this.t,
+        fadeY: bottomFadeStart, bottomAmt, planetR,
+        cellW, cellH,
+      });
+      // This canvas is a transparent overlay (avatars / arcs / labels) above the WebGL layer.
+      ctx.clearRect(0, 0, W, H);
+    } else {
+      // ─── Canvas-2D fallback: obsidian space horizon if WebGL is unavailable ───
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+      if (this.stars && this.stars.width > 0) {
+        ctx.drawImage(this.stars, -40, -40, W + 80, H + 80);
+      }
+
+      const auraR = planetR * 1.12;
+      const aura = ctx.createRadialGradient(cx0, cy0, planetR * 0.985, cx0, cy0, auraR);
+      aura.addColorStop(0, 'rgba(50, 240, 140, 0.26)');
+      aura.addColorStop(0.16, 'rgba(50, 240, 140, 0.11)');
+      aura.addColorStop(0.45, 'rgba(16, 120, 82, 0.045)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx0, cy0, auraR, Math.PI, TAU);
+      ctx.fill();
+
+      const core = ctx.createRadialGradient(cx0, cy0, planetR * 0.55, cx0, cy0, planetR);
+      core.addColorStop(0, '#020305');
+      core.addColorStop(0.72, '#04070b');
+      core.addColorStop(0.9, '#060d10');
+      core.addColorStop(0.975, 'rgba(24, 60, 78, 0.55)');
+      core.addColorStop(0.995, 'rgba(50, 240, 140, 0.35)');
+      core.addColorStop(1, 'rgba(140, 255, 200, 0.5)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(cx0, cy0, planetR, 0, TAU);
+      ctx.fill();
     }
+
+    // Ultra-restrained twinkling star dust (culled where the planet disc occludes it)
     if (!this.reduced) {
       for (const s of this.twinkle) {
-        const a = 0.10 + 0.34 * (0.5 + 0.5 * Math.sin(this.t * s.sp + s.ph));
+        const dxc = s.x - cx0;
+        const span = planetR * planetR - dxc * dxc;
+        if (span > 0 && s.y > cy0 - Math.sqrt(span) - 2) continue;
+        const a = 0.08 + 0.3 * (0.5 + 0.5 * Math.sin(this.t * s.sp + s.ph));
         ctx.fillStyle = s.green ? `rgba(${GREEN},${a.toFixed(3)})` : `rgba(${WHITE},${a.toFixed(3)})`;
-        ctx.fillRect(Math.round(s.x), Math.round(s.y), s.r, s.r);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 0.62, 0, TAU);
+        ctx.fill();
       }
     }
 
-    // ─── 2. Restrained TRAE-Emerald Space Horizon Aura (outside the planet limb) ───
-    const auraR = planetR * 1.12;
-    const aura = ctx.createRadialGradient(cx0, cy0, planetR * 0.985, cx0, cy0, auraR);
-    aura.addColorStop(0, 'rgba(50, 240, 140, 0.34)');
-    aura.addColorStop(0.14, 'rgba(50, 240, 140, 0.14)');
-    aura.addColorStop(0.42, 'rgba(16, 120, 82, 0.05)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(cx0, cy0, auraR, Math.PI, TAU);
-    ctx.fill();
-
-    // ─── 3. Obsidian Planet Core (occludes stars & back hemisphere) ───
-    const core = ctx.createRadialGradient(cx0, cy0, planetR * 0.62, cx0, cy0, planetR);
-    core.addColorStop(0, '#020305');
-    core.addColorStop(0.78, '#04070b');
-    core.addColorStop(0.955, '#071212');
-    core.addColorStop(0.992, 'rgba(50, 240, 140, 0.22)');
-    core.addColorStop(1, 'rgba(175, 255, 214, 0.55)');
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(cx0, cy0, planetR, 0, TAU);
-    ctx.fill();
-
-    // Razor-thin luminous horizon rim arc
-    ctx.strokeStyle = 'rgba(140, 255, 200, 0.42)';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    ctx.arc(cx0, cy0, planetR, Math.PI * 1.08, Math.PI * 1.92);
-    ctx.stroke();
-
-    // ─── 4. 3D TRAE Pixel-Matrix Surface Dots (rotating seamlessly with the planet!) ───
     const baseDotWorld = screen ? 0.0082 : compact ? 0.0115 : 0.0086;
-    const bottomFadeStart = H * (screen ? 0.84 : 0.78);
-
-    // Pre-batch by color bucket or draw directly (crisp square fillRect is blazing fast: ~0.6ms for 1,400 visible dots!)
-    for (let i = 0, len = this.matrixDots.length; i < len; i++) {
-      const d = this.matrixDots[i];
-      const rz = m6 * d.ux + m7 * d.uy + m8 * d.uz;
-      if (rz <= LIMB_Z + 0.004) continue; // back hemisphere culled immediately
-
-      const rx = m0 * d.ux + m1 * d.uy + m2 * d.uz;
-      const ry = m3 * d.ux + m4 * d.uy + m5 * d.uz;
-      const depth = CAM_DIST - rz;
-      const inv = focal / depth;
-      const sx = cx0 + rx * inv;
-      const sy = cy0 - ry * inv;
-      if (sx < -10 || sx > W + 10 || sy < horizonTopY - 12 || sy > H + 10) continue;
-
-      // Exact Fresnel factor: 0 near horizon limb, 1 facing straight at camera
-      const fresnel = smooth(LIMB_Z + 0.004, LIMB_Z + 0.30, rz);
-      // Softly fade the very bottom edge so dots melt cleanly into the bottom frame / dock
-      const botFade = 1 - smooth(bottomFadeStart, H + 6, sy) * (screen ? 0.72 : 0.85);
-      // Subtle rim shimmer near the upper horizon
-      const rimBoost = (1 - fresnel) * 0.55;
-
-      const sz = clamp(baseDotWorld * inv * d.sizeMul * (0.65 + 0.45 * fresnel), 1.3, 6.2);
-      const half = sz * 0.5;
-
-      if (d.band === 3) {
-        // Signature TRAE emerald pixel cell
-        const pulse = this.reduced ? 0.8 : 0.65 + 0.35 * Math.sin(this.t * 1.8 + d.phase);
-        const a = clamp((0.36 + 0.46 * pulse + rimBoost * 0.3) * (0.35 + 0.65 * fresnel) * botFade, 0, 0.92);
-        ctx.fillStyle = `rgba(${GREEN},${a.toFixed(2)})`;
-      } else if (d.band === 2) {
-        const a = clamp((0.28 + 0.22 * fresnel + rimBoost * 0.25) * botFade, 0, 0.68);
-        ctx.fillStyle = `rgba(170,192,205,${a.toFixed(2)})`;
-      } else if (d.band === 1) {
-        const a = clamp((0.15 + 0.16 * fresnel + rimBoost * 0.18) * botFade, 0, 0.44);
-        ctx.fillStyle = `rgba(115,132,148,${a.toFixed(2)})`;
-      } else {
-        const a = clamp((0.06 + 0.07 * fresnel) * botFade, 0, 0.18);
-        ctx.fillStyle = `rgba(110,126,142,${a.toFixed(2)})`;
-      }
-      ctx.fillRect(sx - half, sy - half, sz, sz);
-    }
 
     // ─── 5. Project Checked-in Builders & Compute Nonlinear Dot ↔ Avatar Morph ───
     const fullAvatarRad = screen
@@ -1064,19 +998,34 @@ export class UniverseEngine {
       const x = n.sx, y = n.sy, r = n.rad;
       const mVal = clamp(n.morph, 0, 1);
 
-      // Phase A: Pure glowing TRAE-green pixel dot (when morph < 0.08 — cresting horizon or exiting bottom)
+      // Phase A: Pure glowing TRAE-green dot (when morph < 0.08 — cresting horizon or exiting bottom)
       if (mVal < 0.08 || !this.medallions) {
-        const sq = Math.max(3.2, r * 1.65);
-        const glowR = sq * (2.6 + 0.5 * pulse);
+        const dotRad = Math.max(2.0, r * 0.8);
+        const glowR = dotRad * (3.0 + 0.6 * pulse);
         ctx.globalAlpha = (isMe || isSel ? 0.95 : 0.78) * dimAlpha;
         ctx.drawImage(isHit ? this.glowCyan : this.glowGreen, x - glowR, y - glowR, glowR * 2, glowR * 2);
         ctx.globalAlpha = 1;
         ctx.fillStyle = isMe || isSel ? `rgba(${WHITE},${dimAlpha.toFixed(2)})` : `rgba(${GREEN},${dimAlpha.toFixed(2)})`;
-        ctx.fillRect(x - sq * 0.5, y - sq * 0.5, sq, sq);
+        ctx.beginPath();
+        ctx.arc(x, y, dotRad, 0, TAU);
+        ctx.fill();
         continue;
       }
 
       // Phase B: Nonlinear Morph Transition & Full Circular Avatar Medallion
+      // Soft dark obsidian cushion right behind the circular avatar so ASCII glyphs gently step back
+      if (mVal > 0.20) {
+        const backR = r * 1.38;
+        const backA = smooth(0.20, 0.55, mVal) * 0.86 * dimAlpha;
+        const cushion = ctx.createRadialGradient(x, y, r * 0.68, x, y, backR);
+        cushion.addColorStop(0, `rgba(2, 4, 6, ${backA.toFixed(3)})`);
+        cushion.addColorStop(1, 'rgba(2, 4, 6, 0)');
+        ctx.fillStyle = cushion;
+        ctx.beginPath();
+        ctx.arc(x, y, backR, 0, TAU);
+        ctx.fill();
+      }
+
       // Subtle ambient bloom halo during morph transition (peaks right as dot expands/collapses!)
       const transEnergy = Math.sin(mVal * Math.PI); // peaks at morph = 0.5
       if (transEnergy > 0.08 || isMe || isSel || isHit) {
