@@ -152,7 +152,8 @@ img { max-width: 100%; display: block; }
 }
 .brand { display: inline-flex; align-items: center; gap: 11px; min-width: 0; color: var(--tx-1); }
 .brand:hover { text-decoration: none; }
-.brand-mark { flex: none; width: 28px; height: 22px; filter: drop-shadow(0 0 8px rgba(50, 240, 140, 0.35)); }
+.brand-mark { flex: none; display: block; height: auto; filter: drop-shadow(0 0 8px rgba(50, 240, 140, 0.32)); }
+.brand .brand-mark { width: 28px; }
 .brand-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .brand-name { font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: 11px; color: var(--tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

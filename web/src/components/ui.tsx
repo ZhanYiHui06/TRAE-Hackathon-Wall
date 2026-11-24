@@ -43,15 +43,13 @@ export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: numb
 
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={Math.round(size * 0.72)} viewBox="0 0 70 50" aria-hidden="true">
-      <g fill="#32f08c">
-        <rect x="0" y="0" width="70" height="9.5" rx="1.5" />
-        <rect x="0" y="9.5" width="9.5" height="31" rx="1.5" />
-        <rect x="60.5" y="9.5" width="9.5" height="40.5" rx="1.5" />
-        <rect x="9.5" y="40.5" width="51" height="9.5" rx="1.5" />
-        <path d="M27.5 17.4 35.1 25 27.5 32.6 19.9 25Z" />
-        <path d="M47.2 17.4 54.8 25 47.2 32.6 39.6 25Z" />
-      </g>
+    <svg className="brand-mark" width={size} height={Math.round((size * 86) / 119)} viewBox="0 0 119 86" fill="none" aria-hidden="true">
+      <path
+        fill="#32f08c"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M0 0H119V86H17V69H0V0ZM17 17V69H102V17H17ZM46.5 31L58 42.5L46.5 54L35 42.5L46.5 31ZM81.5 31L93 42.5L81.5 54L70 42.5L81.5 31Z"
+      />
     </svg>
   );
 }
