@@ -278,9 +278,10 @@ export function LanyardBadge({ onClose, children, accent, tag = 'BUILDER PASS', 
           <span className="lanyard-strap-txt mono">TRAE · NTU</span>
         </div>
 
-        {/* Machined brushed-gunmetal swivel buckle + ring */}
+        {/* Machined brushed-gunmetal swivel buckle + tongue hooking into card slot */}
         <div className="lanyard-clasp" aria-hidden="true">
           <span className="lanyard-clasp-bar" />
+          <span className="lanyard-clasp-neck" />
           <span className="lanyard-clasp-hook" />
         </div>
 

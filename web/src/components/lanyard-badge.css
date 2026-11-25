@@ -26,7 +26,7 @@
 
 .lanyard-pendulum {
   position: fixed;
-  top: -18px;
+  top: -28px;
   left: 50%;
   z-index: 66;
   transform: translate3d(-50%, 0, 0);
@@ -43,8 +43,8 @@
 .lanyard-strap {
   position: relative;
   width: 30px;
-  height: clamp(58px, 12vh, 132px);
-  transform-origin: 50% 0%;
+  height: clamp(68px, 13vh, 142px);
+  transform-origin: 50% 100%;
   background:
     repeating-linear-gradient(
       90deg,
@@ -72,12 +72,12 @@
   user-select: none;
 }
 
-/* Brushed gunmetal swivel clasp & metal ring */
+/* Brushed gunmetal swivel clasp & hook threading into the punched card slot */
 .lanyard-clasp {
   position: relative;
   z-index: 2;
   margin-top: -2px;
-  margin-bottom: -15px;
+  margin-bottom: -23px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -86,19 +86,53 @@
   width: 38px;
   height: 11px;
   border-radius: 4px;
-  background: linear-gradient(180deg, #4b5563 0%, #262c34 50%, #15191f 100%);
+  background: linear-gradient(180deg, #525d6d 0%, #2a313a 52%, #15191f 100%);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+.lanyard-clasp-neck {
+  width: 10px;
+  height: 7px;
+  margin-top: -1px;
+  border-radius: 1px 1px 3px 3px;
+  background: linear-gradient(90deg, #1b2028 0%, #5a6677 34%, #8b98aa 50%, #444f5e 74%, #181c22 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-right: 1px solid rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 1.5px 1px rgba(0, 0, 0, 0.6);
 }
 .lanyard-clasp-hook {
-  width: 14px;
-  height: 20px;
+  position: relative;
+  width: 13px;
+  height: 29px;
   margin-top: -2px;
-  border-radius: 5px 5px 7px 7px;
-  border: 2.5px solid #6b7280;
-  border-top-width: 2px;
-  background: linear-gradient(180deg, rgba(160, 174, 192, 0.28), rgba(15, 18, 22, 0.7));
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  border-radius: 4px 4px 5px 5px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0%,
+      rgba(255, 255, 255, 0.16) 28%,
+      rgba(255, 255, 255, 0.28) 50%,
+      rgba(255, 255, 255, 0.08) 72%,
+      rgba(0, 0, 0, 0.42) 100%
+    ),
+    linear-gradient(180deg, #4b5563 0%, #6b7688 26%, #454e5b 62%, #1f242c 86%, #0b0e13 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.lanyard-clasp-hook::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(6, 8, 12, 0.78), rgba(20, 25, 32, 0.55));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Laminated vertical polycarbonate badge card */
@@ -107,12 +141,13 @@
   --gy: 40%;
   --sheen: 0.24;
   position: relative;
+  z-index: 1;
   pointer-events: auto;
   width: min(360px, calc(100vw - 28px));
   max-height: calc(100dvh - 110px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  transform-origin: 50% 8px;
+  transform-origin: 50% 21px;
   transform-style: preserve-3d;
   will-change: transform;
   cursor: grab;
@@ -128,7 +163,7 @@
     inset 0 -1px 0 rgba(255, 255, 255, 0.04),
     0 34px 80px rgba(0, 0, 0, 0.78),
     0 10px 26px rgba(0, 0, 0, 0.55);
-  padding: 14px 20px 18px;
+  padding: 15px 20px 18px;
 }
 .lanyard-card[data-accent="true"] {
   border-color: rgba(50, 240, 140, 0.34);
@@ -174,12 +209,15 @@
   white-space: nowrap;
 }
 .lanyard-slot {
-  width: 50px;
+  align-self: start;
+  width: 52px;
   height: 10px;
   border-radius: 999px;
-  background: #030406;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.95);
+  background: #020305;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.98),
+    0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .lanyard-top-r {
   display: flex;
@@ -249,6 +287,6 @@
 }
 
 @media (max-height: 700px) {
-  .lanyard-strap { height: 42px; }
+  .lanyard-strap { height: 52px; }
   .lanyard-card { max-height: calc(100dvh - 68px); }
 }
