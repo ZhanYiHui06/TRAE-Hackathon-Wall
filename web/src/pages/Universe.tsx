@@ -8,6 +8,7 @@ import { CATEGORIES, type Invite, type PublicParticipant, type PublicTeam } from
 import { GlowBorder } from '../components/GlowBorder';
 import { LanyardBadge } from '../components/LanyardBadge';
 import { Icon, Loading, Sheet, TopBar, toast } from '../components/ui';
+import { ArrivalOverlay } from '../universe/ArrivalOverlay';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
 import { hash32, type UniverseEngine } from '../universe/engine';
 import type { DrawResult } from '../types';
@@ -219,15 +220,17 @@ export default function Universe() {
   useEffect(loadAll, [loadAll]);
 
   const meId = me?.participant.id ?? null;
-  const fresh = (loc.state as { fresh?: boolean } | null)?.fresh;
-  const [welcomed, setWelcomed] = useState(false);
+  const freshState = loc.state as { fresh?: boolean; participant?: PublicParticipant } | null;
+  const [arrival, setArrival] = useState<PublicParticipant | null>(() => (freshState?.fresh && freshState.participant ? freshState.participant : null));
+  const [welcomed, setWelcomed] = useState(() => !!(freshState?.fresh && freshState.participant));
   useEffect(() => {
-    if (fresh && me && !welcomed) {
+    if (!freshState?.fresh) return;
+    if (!welcomed && me) {
       setWelcomed(true);
-      toast(t('welcome', { name: me.participant.name }), 'ok');
-      history.replaceState(null, '');
+      setArrival(me.participant);
     }
-  }, [fresh, me, welcomed, t]);
+    history.replaceState(null, '');
+  }, [freshState?.fresh, me, welcomed]);
 
   const teamById = useMemo(() => new Map((teams ?? []).map((tm) => [tm.id, tm])), [teams]);
 
@@ -699,6 +702,17 @@ export default function Universe() {
           <p className="lead" style={{ marginBottom: 16 }}>{t('nameFirstLead', { name: namePrompt.name })}</p>
           <NameForm placeholder={t('teamNamePh')} cta={t('createAndInvite')} busy={busy} onSubmit={createThenInvite} />
         </Sheet>
+      )}
+
+      {/* Full-screen Check-In Arrival Ceremony (blur → welcome text → morph into planet avatar) */}
+      {arrival && (
+        <ArrivalOverlay
+          key={arrival.id}
+          participant={arrival}
+          engineRef={view === 'globe' ? engineRef : undefined}
+          variant="interactive"
+          onDone={() => setArrival(null)}
+        />
       )}
     </div>
   );

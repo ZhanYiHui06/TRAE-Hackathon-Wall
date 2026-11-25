@@ -295,6 +295,8 @@ export class UniverseEngine {
   private meId: string | null = null;
   private selected: string | null = null;
   private matches: Set<string> | null = null;
+  private hiddenId: string | null = null;
+  private holdId: string | null = null;
 
   private W = 1; private H = 1; private dpr = 1;
   // Orthonormal rotation matrix of the planet + angular velocity (inertia) + zoom
@@ -443,19 +445,26 @@ export class UniverseEngine {
 
     if (fresh && arrived.length) {
       for (const n of arrived) {
-        this.pulses.push({ dir: this.pickHeroCopy(n.dir), t0: now, warm: true });
+        if (n.id !== this.holdId) {
+          this.pulses.push({ dir: this.pickHeroCopy(n.dir), t0: now, warm: true });
+        }
         this.opts.onArrive?.(n.p);
       }
       // On big screen, gently roll the newest arrival into the prime hero spotlight
-      if (this.opts.mode === 'screen') {
+      if (this.opts.mode === 'screen' && !this.holdId) {
         const newest = arrived[arrived.length - 1];
         this.focus(newest.id);
       }
     }
 
+    if (this.holdId && next.has(this.holdId)) {
+      this.focus(this.holdId, true);
+      this.userAt = now + 8000;
+    }
+
     if (!this.loaded && this.order.length) {
       this.loaded = true;
-      if (meId && next.has(meId)) {
+      if (!this.holdId && meId && next.has(meId)) {
         this.focus(meId, true);
       }
     }
@@ -504,6 +513,46 @@ export class UniverseEngine {
     if (instant) {
       this.snapToDir(target);
       this.focusDir = null;
+    }
+    this.dirty = true;
+  }
+
+  /** Lock the planet onto an arriving builder and hide its canvas sprite until touchdown. */
+  holdArrival(id: string | null) {
+    this.holdId = id;
+    this.hiddenId = id;
+    const now = performance.now();
+    if (id) {
+      if (this.nodes.has(id)) {
+        this.focus(id, true);
+      }
+      this.userAt = now + 8000;
+    } else {
+      this.userAt = now;
+    }
+    this.dirty = true;
+  }
+
+  /** Current viewport-space center and radius of a participant's projected avatar on the planet. */
+  getNodeScreenRect(id: string): { x: number; y: number; r: number } | null {
+    const n = this.nodes.get(id);
+    if (!n || n.z <= LIMB_Z || n.rad < 3) return null;
+    const box = this.canvas.getBoundingClientRect();
+    return { x: box.left + n.sx, y: box.top + n.sy, r: n.rad };
+  }
+
+  /** Reveal the landed arrival avatar seamlessly and fire double TRAE-emerald shockwave ripples. */
+  igniteArrival(id: string) {
+    const now = performance.now();
+    if (this.hiddenId === id) this.hiddenId = null;
+    if (this.holdId === id) this.holdId = null;
+    this.userAt = now;
+    const n = this.nodes.get(id);
+    if (n) {
+      n.born = now - 2000;
+      const dir = this.pickHeroCopy(n.dir);
+      this.pulses.push({ dir, t0: now, warm: true });
+      this.pulses.push({ dir, t0: now + 180, warm: false });
     }
     this.dirty = true;
   }
@@ -743,7 +792,7 @@ export class UniverseEngine {
       // 3. Continuous forward-rolling self-rotation ("由里往外转": top horizon → center → bottom exit)
       //    Pure forward roll keeps the full R2 builder belt gliding seamlessly across the entire screen width!
       const idleAfter = this.opts.mode === 'screen' ? 1400 : 2200;
-      if (now - this.userAt > idleAfter) {
+      if (!this.holdId && now - this.userAt > idleAfter) {
         const ramp = smooth(idleAfter, idleAfter + 1200, now - this.userAt);
         const rollSpeed = (this.opts.mode === 'screen' ? 0.118 : 0.092) * ramp;
         this.rot = matMul(matRotX(rollSpeed * dt), this.rot);
@@ -940,7 +989,7 @@ export class UniverseEngine {
       }
 
       // Apply arrival birth animation + search dim + side/limb envelope
-      const birth = this.reduced ? 1 : easeOutBack(clamp((now - n.born) / 720, 0, 1));
+      const birth = (this.reduced || n.id === this.hiddenId) ? 1 : easeOutBack(clamp((now - n.born) / 720, 0, 1));
       const env = Math.min(sideFactor, limbFactor);
       const searchScale = 1 - n.dim * 0.78;
       // Search-matched or "Me" builders stay slightly prouder
@@ -965,6 +1014,7 @@ export class UniverseEngine {
     if (this.pairs.length) {
       ctx.lineCap = 'round';
       for (const pr of this.pairs) {
+        if (pr.aId === this.hiddenId || pr.bId === this.hiddenId) continue;
         const A = this.nodes.get(pr.aId), B = this.nodes.get(pr.bId);
         if (!A || !B || A.z <= LIMB_Z || B.z <= LIMB_Z) continue;
         const vis = Math.min(A.morph, B.morph);
@@ -1027,6 +1077,7 @@ export class UniverseEngine {
     const pulse = this.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 2.6);
 
     for (const n of visibleNodes) {
+      if (n.id === this.hiddenId) continue;
       const isMe = n.id === this.meId;
       const isSel = n.id === this.selected;
       const isHit = this.matches?.has(n.id) ?? false;
@@ -1131,6 +1182,7 @@ export class UniverseEngine {
     if (this.pulses.length) {
       this.pulses = this.pulses.filter((p) => now - p.t0 < IGNITE_MS);
       for (const p of this.pulses) {
+        if (now < p.t0) continue;
         const pt = project(p.dir[0], p.dir[1], p.dir[2]);
         if (!pt || pt.rz <= LIMB_Z) continue;
         const e = easeOutCubic((now - p.t0) / IGNITE_MS);
@@ -1151,6 +1203,7 @@ export class UniverseEngine {
     const budget = screen ? 24 : 18;
 
     for (const n of visibleNodes) {
+      if (n.id === this.hiddenId) { n.la = 0; continue; }
       if (n.morph < 0.55 || n.rad < 15) { n.la = 0; continue; }
       if (n.sx < 24 || n.sx > W - 24 || n.sy < horizonTopY + 12 || n.sy > exitBottomY - 6) { n.la = 0; continue; }
       const isMe = n.id === this.meId;

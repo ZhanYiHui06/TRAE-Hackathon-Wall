@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { api, session } from '../api';
 import { createT, errCode, errText, useLang, useT } from '../i18n';
 import { BrandMark, Icon, TopBar } from '../components/ui';
-import { reducedMotion } from '../components/motion';
 import './checkin.css';
 
 const useL = createT({
@@ -74,7 +73,6 @@ export default function Checkin() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [errSeq, setErrSeq] = useState(0);
-  const [lit, setLit] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const composing = useRef(false);
 
@@ -115,8 +113,7 @@ export default function Checkin() {
         const all = [...skills, ...pending.filter((p) => !skills.includes(p))].slice(0, MAX_SKILLS);
         const r = await api.checkin({ name: name.trim(), major: major.trim(), className: cls.trim(), skills: all });
         session.setToken(r.token);
-        setLit(r.participant.name);
-        window.setTimeout(() => nav('/universe', { replace: true, state: { fresh: true } }), reducedMotion() ? 400 : 1050);
+        nav('/universe', { replace: true, state: { fresh: true, participant: r.participant } });
         return;
       } else {
         const r = await api.resume({ name: name.trim(), className: cls.trim() });
@@ -269,16 +266,6 @@ export default function Checkin() {
           </aside>
         </div>
       </main>
-
-      {lit && (
-        <div className="ck-lit" role="status">
-          <div className="ck-lit-ring">
-            <BrandMark size={48} />
-          </div>
-          <strong>{t('lit')}</strong>
-          <span>{t('litSub', { name: lit })}</span>
-        </div>
-      )}
     </div>
   );
 }

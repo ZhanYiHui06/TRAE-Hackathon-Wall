@@ -1,0 +1,225 @@
+/* ───────── Cinematic Full-Screen Check-In Arrival Ceremony ───────── */
+.arr-root {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+/* Full-screen frosted blur veil */
+.arr-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(56% 42% at 50% 50%, rgba(50, 240, 140, 0.11), transparent 72%),
+    rgba(3, 5, 8, 0.68);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  backdrop-filter: blur(22px) saturate(1.15);
+  opacity: 0;
+  transition: opacity 520ms var(--ease-out);
+  will-change: opacity;
+}
+.arr-root[data-stage="hold"] .arr-backdrop {
+  opacity: 1;
+}
+.arr-root[data-stage="morph"] .arr-backdrop {
+  opacity: 0.32;
+  transition: opacity 640ms var(--ease-out) 140ms;
+}
+.arr-root[data-stage="fly"] .arr-backdrop,
+.arr-root[data-stage="landed"] .arr-backdrop {
+  opacity: 0;
+  transition: opacity 420ms var(--ease-out);
+}
+
+/* Luminous TRAE-emerald energy condensation core during text → avatar morph */
+.arr-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  transform: translate3d(-50%, -50%, 0) scale(0.35);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(50, 240, 140, 0.56) 24%,
+    rgba(50, 240, 140, 0.14) 52%,
+    transparent 74%
+  );
+  opacity: 0;
+  filter: blur(6px);
+  will-change: transform, opacity;
+}
+.arr-root[data-stage="morph"] .arr-core {
+  animation: arr-core-flash 560ms var(--ease-out) both;
+}
+@keyframes arr-core-flash {
+  0%   { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.35); }
+  38%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.12); }
+  100% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.55); }
+}
+
+.arr-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+/* Centerpiece Welcome Typography: "XXX，欢迎来到 TRAE World" */
+.arr-text {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  padding: 0 28px;
+  max-width: min(960px, 92vw);
+  text-align: center;
+  font-size: clamp(26px, 4.4vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.28;
+  text-wrap: balance;
+  opacity: 0;
+  filter: blur(12px);
+  transform: translate3d(0, 14px, 0) scale(0.96);
+  transition:
+    opacity 520ms var(--ease-out),
+    transform 560ms var(--ease-out),
+    filter 520ms var(--ease-out);
+  will-change: transform, opacity, filter;
+}
+.arr-root[data-variant="screen"] .arr-text {
+  font-size: clamp(36px, 5.4vh, 72px);
+  max-width: 86vw;
+}
+.arr-root[data-stage="hold"] .arr-text {
+  opacity: 1;
+  filter: blur(0px);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+/* Collapse text cleanly inward toward the avatar center */
+.arr-root[data-stage="morph"] .arr-text,
+.arr-root[data-stage="fly"] .arr-text,
+.arr-root[data-stage="landed"] .arr-text {
+  opacity: 0;
+  filter: blur(14px);
+  transform: translate3d(0, 0, 0) scale(0.34);
+  transition:
+    opacity 320ms cubic-bezier(0.4, 0, 0.8, 0.6),
+    transform 360ms cubic-bezier(0.4, 0, 0.8, 0.6),
+    filter 320ms ease-in;
+}
+
+.arr-name {
+  color: #ffffff;
+  text-shadow: 0 0 28px rgba(255, 255, 255, 0.24);
+}
+.arr-sep {
+  color: rgba(250, 250, 250, 0.86);
+  font-weight: 560;
+  margin-right: 0.16em;
+}
+.arr-brand {
+  display: inline-block;
+  background: linear-gradient(110deg, #6ef7b2 0%, #32f08c 52%, #a7f3d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 26px rgba(50, 240, 140, 0.42));
+}
+
+/* Morphing circular 3D developer medallion avatar (pixel-matched to UniverseEngine medallions) */
+.arr-ava-wrap {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  border-radius: 50%;
+  opacity: 0;
+  filter: blur(10px);
+  transform: translate3d(0, 0, 0) scale(0.38);
+  will-change: transform, opacity, filter;
+}
+.arr-root[data-stage="morph"] .arr-ava-wrap {
+  opacity: 1;
+  filter: blur(0px);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 300ms var(--ease-out) 160ms,
+    filter 340ms var(--ease-out) 160ms,
+    transform 440ms cubic-bezier(0.22, 1.32, 0.36, 1) 150ms;
+}
+.arr-root[data-stage="fly"] .arr-ava-wrap {
+  opacity: 1;
+  filter: blur(0px);
+  transition:
+    transform 610ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms ease;
+}
+.arr-root[data-stage="fly"][data-notarget="true"] .arr-ava-wrap {
+  opacity: 0;
+  transition: transform 520ms var(--ease-out), opacity 460ms ease;
+}
+.arr-root[data-stage="landed"] .arr-ava-wrap {
+  opacity: 0;
+  filter: blur(0px);
+  transition: opacity 150ms ease-out;
+}
+
+.arr-ava-halo {
+  position: absolute;
+  inset: -26%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(50, 240, 140, 0.46) 0%, rgba(50, 240, 140, 0.12) 48%, transparent 72%);
+  pointer-events: none;
+  transition: opacity 420ms ease;
+}
+.arr-root[data-stage="fly"] .arr-ava-halo {
+  opacity: 0.45;
+}
+
+.arr-ava {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: #0c1317;
+  background-image:
+    url('/dev-avatars.webp'),
+    radial-gradient(circle at 50% 94%, rgba(50, 240, 140, 0.24) 0%, transparent 70%),
+    radial-gradient(circle at 50% 36%, #1c2a2e 0%, #0c1317 58%, #06080b 100%);
+  background-size: 600% 300%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 14px 44px rgba(0, 0, 0, 0.72),
+    0 0 32px rgba(50, 240, 140, 0.34);
+}
+.arr-ava-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(50, 240, 140, 0.92);
+  pointer-events: none;
+}
+
+@media (max-width: 540px) {
+  .arr-text {
+    font-size: clamp(23px, 6.8vw, 34px);
+    padding: 0 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arr-text, .arr-backdrop, .arr-ava-wrap {
+    filter: none !important;
+    transition: opacity 200ms ease !important;
+  }
+  .arr-core { display: none; }
+}

@@ -4,7 +4,9 @@ import { createT } from '../i18n';
 import { throttle, useSSE } from '../sse';
 import type { PublicParticipant, PublicTeam } from '../types';
 import { ScreenFrame } from '../components/screen';
+import { ArrivalOverlay } from '../universe/ArrivalOverlay';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
+import type { UniverseEngine } from '../universe/engine';
 import { Num } from '../components/motion';
 import './screen-universe.css';
 
@@ -41,7 +43,7 @@ export default function ScreenUniverse() {
   const [arrivals, setArrivals] = useState<PublicParticipant[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
-  const timer = useRef(0);
+  const engineRef = useRef<UniverseEngine | null>(null);
 
   const load = useCallback(() => {
     api.participants().then((list) => {
@@ -73,12 +75,6 @@ export default function ScreenUniverse() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-
-  useEffect(() => {
-    if (!arrivals.length) return;
-    timer.current = window.setTimeout(() => setArrivals((a) => a.slice(1)), 3000);
-    return () => window.clearTimeout(timer.current);
-  }, [arrivals]);
 
   const now = arrivals[0];
   const list = people ?? [];
@@ -112,7 +108,7 @@ export default function ScreenUniverse() {
       <div className="scr-calico" />
 
       {mode === 'globe' ? (
-        <UniverseCanvas people={people} teams={teams} mode="screen" />
+        <UniverseCanvas people={people} teams={teams} mode="screen" engineRef={engineRef} />
       ) : (
         <main className="su-stage">
           {people && list.length === 0 ? (
@@ -146,12 +142,13 @@ export default function ScreenUniverse() {
       )}
 
       {now && (
-        <div className="su-arrive" key={now.id}>
-          <span className="su-arrive-k mono">{t('arrived')}</span>
-          <strong>{now.name}</strong>
-          <span className="su-arrive-m">{[now.major, now.className].filter(Boolean).join(' · ')}</span>
-          {now.skills.length > 0 && <span className="su-arrive-sk">{now.skills.slice(0, 3).join(' / ')}</span>}
-        </div>
+        <ArrivalOverlay
+          key={now.id}
+          participant={now}
+          engineRef={mode === 'globe' ? engineRef : undefined}
+          variant="screen"
+          onDone={() => setArrivals((a) => a.slice(1))}
+        />
       )}
 
       <div className="su-mode">
