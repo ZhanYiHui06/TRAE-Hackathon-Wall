@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode, type SVGProps } from 'react';
-import { Link } from 'react-router-dom';
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode, type SVGProps } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { catKey, kwAlt, kwText, useLang, useT } from '../i18n';
 import { CATEGORIES, type DrawResult } from '../types';
 
@@ -67,27 +68,78 @@ export function LangToggle() {
 
 export function Brand({ to = '/' }: { to?: string }) {
   const t = useT();
+  const content = (
+    <>
+      <BrandMark size={30} />
+      <span className="brand-name">{t('brand.name')}</span>
+    </>
+  );
+  if (to === '#') return <span className="brand">{content}</span>;
+  return <Link to={to} className="brand">{content}</Link>;
+}
+
+type TopBarCtxValue = {
+  slot: HTMLDivElement | null;
+  setTo: (to: string | null) => void;
+};
+const TopBarCtx = createContext<TopBarCtxValue | null>(null);
+
+function defaultBrandTo(pathname: string) {
+  if (pathname.startsWith('/judge/')) return '#';
+  if (pathname.startsWith('/admin')) return '/admin';
+  if (pathname.startsWith('/checkin')) return '/';
+  return '/universe';
+}
+
+export function TopBarHost({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const isScreen = pathname.startsWith('/screen/');
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [overrideTo, setOverrideTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOverrideTo(null);
+  }, [pathname]);
+
+  const ctx = useMemo(() => ({ slot, setTo: setOverrideTo }), [slot]);
+  const brandTo = overrideTo ?? defaultBrandTo(pathname);
+
   return (
-    <Link to={to} className="brand">
-      <BrandMark />
-      <span className="brand-text">
-        <span className="brand-name">{t('brand.name')}</span>
-        <span className="brand-sub">{t('brand.sub')}</span>
-      </span>
-    </Link>
+    <TopBarCtx.Provider value={ctx}>
+      {!isScreen && (
+        <header className="topbar">
+          <Brand to={brandTo} />
+          <div className="topbar-actions">
+            <div ref={setSlot} className="topbar-slot" />
+            <LangToggle />
+          </div>
+        </header>
+      )}
+      {children}
+    </TopBarCtx.Provider>
   );
 }
 
 export function TopBar({ children, to }: { children?: ReactNode; to?: string }) {
-  return (
-    <header className="topbar">
-      <Brand to={to} />
-      <div className="topbar-actions">
-        {children}
-        <LangToggle />
-      </div>
-    </header>
-  );
+  const ctx = useContext(TopBarCtx);
+  useEffect(() => {
+    if (!ctx) return;
+    ctx.setTo(to ?? null);
+    return () => ctx.setTo(null);
+  }, [ctx, to]);
+
+  if (!ctx) {
+    return (
+      <header className="topbar">
+        <Brand to={to} />
+        <div className="topbar-actions">
+          {children}
+          <LangToggle />
+        </div>
+      </header>
+    );
+  }
+  return children && ctx.slot ? createPortal(children, ctx.slot) : null;
 }
 
 /* ───────── Sheet ───────── */

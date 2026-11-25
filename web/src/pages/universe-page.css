@@ -7,6 +7,10 @@
   background: var(--bg-1);
   font-size: 11px; font-weight: 600;
   color: var(--tx-2);
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  .hub-phase { padding: 3px 7px; gap: 4px; font-size: 10.5px; }
 }
 .hub-phase i { width: 6px; height: 6px; border-radius: 50%; background: var(--tx-4); }
 .hub-phase[data-live="true"] { border-color: var(--green-line); background: var(--green-wash); color: var(--green); }
@@ -22,17 +26,17 @@
 /* Soft top scroll scrim so list cards glide cleanly under the persistent floating command bar */
 .hub-scrim {
   position: fixed;
-  top: 0; left: 0; right: 0;
-  height: calc(126px + var(--safe-t));
+  top: var(--topbar-h); left: 0; right: 0;
+  height: 76px;
   z-index: 20;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(5, 6, 8, 0.96) 58%, rgba(5, 6, 8, 0.72) 82%, rgba(5, 6, 8, 0) 100%);
+  background: linear-gradient(180deg, rgba(5, 6, 8, 0.96) 52%, rgba(5, 6, 8, 0.7) 80%, rgba(5, 6, 8, 0) 100%);
 }
 
 /* Persistent Floating Command Bar — pixel-locked across Globe / Builders / Teams */
 .hub-cmd {
   position: fixed;
-  top: calc(68px + var(--safe-t));
+  top: calc(var(--topbar-h) + 10px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
@@ -546,7 +550,7 @@
 }
 .hub-globe-offline {
   position: absolute;
-  top: calc(118px + var(--safe-t));
+  top: calc(var(--topbar-h) + 60px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -597,9 +601,9 @@
 .hub-globe-rail button:hover:not(:disabled) { color: var(--green); border-color: var(--green-line); transform: scale(1.06); }
 .hub-globe-rail button:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 719px) {
-  .hub-cmd { top: calc(62px + var(--safe-t)); gap: 8px; }
+  .hub-cmd { top: calc(var(--topbar-h) + 8px); gap: 8px; }
   .hub-cmd .hub-search-glow { flex-basis: 100%; min-width: 0; }
-  .hub-scrim { height: calc(168px + var(--safe-t)); }
+  .hub-scrim { height: 118px; }
   .hub-main { padding-top: 112px; padding-left: 14px; padding-right: 14px; }
   .hub-count { display: none; }
   .hub-globe-rail { right: 10px; top: auto; bottom: calc(180px + var(--safe-b)); transform: none; }

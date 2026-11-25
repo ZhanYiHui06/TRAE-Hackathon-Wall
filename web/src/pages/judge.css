@@ -61,7 +61,7 @@
 }
 @media (min-width: 960px) {
   .jg-body { grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 40px; align-items: start; }
-  .jg-list { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding-bottom: 20px; }
+  .jg-list { position: sticky; top: var(--topbar-h); max-height: calc(100vh - var(--topbar-h)); overflow-y: auto; padding-bottom: 20px; }
   .jg-back { display: none; }
   .jg-form { padding-top: 14px; max-width: 640px; }
   .jg-pick { display: grid; place-items: center; min-height: 50vh; color: var(--tx-3); border: 1px dashed var(--line-2); border-radius: 18px; margin-top: 14px; }
@@ -85,7 +85,7 @@
   .jg-body {
     max-width: 1480px; padding: 0 28px; gap: 28px;
     grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
-    height: calc(100vh - 64px); align-items: stretch;
+    height: calc(100vh - var(--topbar-h)); align-items: stretch;
   }
   .jg-list { position: static; max-height: none; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 24px 2px; }
   .jg-head { padding-top: 0; }

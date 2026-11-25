@@ -74,6 +74,7 @@
 
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --topbar-h: calc(60px + var(--safe-t));
 
   --grid-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23ffffff'/%3E%3C/svg%3E");
   --calico: var(--grid-dot);
@@ -113,6 +114,7 @@ img { max-width: 100%; display: block; }
 .page {
   position: relative;
   min-height: 100%;
+  padding-top: var(--topbar-h);
   display: flex;
   flex-direction: column;
   background:
@@ -134,30 +136,56 @@ img { max-width: 100%; display: block; }
 .wrap { width: 100%; max-width: 600px; margin: 0 auto; padding: 12px 20px calc(48px + var(--safe-b)); }
 .wrap-wide { max-width: 1240px; }
 
-/* ───────── TopBar ───────── */
+/* ───────── TopBar (global fixed) ───────── */
 .topbar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 20;
+  left: 0;
+  right: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(10px + var(--safe-t)) 20px 10px;
-  min-height: 58px;
-  background: rgba(5, 5, 7, 0.78);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  height: var(--topbar-h);
+  padding: var(--safe-t) 20px 0;
+  background: rgba(5, 5, 7, 0.84);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: inline-flex; align-items: center; gap: 11px; min-width: 0; color: var(--tx-1); }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  color: var(--tx-1);
+}
 .brand:hover { text-decoration: none; }
 .brand-mark { flex: none; display: block; height: auto; filter: drop-shadow(0 0 8px rgba(50, 240, 140, 0.32)); }
-.brand .brand-mark { width: 28px; }
-.brand-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
-.brand-name { font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-sub { font-size: 11px; color: var(--tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand .brand-mark { width: 30px; }
+.brand-name {
+  font-size: clamp(14.5px, 2.2vw, 18px);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--tx-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.topbar-slot { display: inline-flex; align-items: center; gap: 8px; }
+.topbar-slot:empty { display: none; }
+@media (max-width: 540px) {
+  .topbar { padding: var(--safe-t) 12px 0; gap: 6px; }
+  .brand { gap: 7px; }
+  .brand .brand-mark { width: 22px; }
+  .brand-name { font-size: 13.5px; }
+  .topbar-actions, .topbar-slot { gap: 6px; }
+  .lang-toggle { height: 26px; font-size: 10.5px; }
+  .lang-toggle span { padding: 2px 6px; }
+}
 
 .lang-toggle {
   display: inline-flex;
@@ -456,7 +484,7 @@ button.chip:active { transform: scale(0.96); }
 .toasts {
   position: fixed;
   left: 0; right: 0;
-  top: calc(14px + var(--safe-t));
+  top: calc(var(--topbar-h) + 10px);
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -505,7 +533,6 @@ button.chip:active { transform: scale(0.96); }
 @keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
 
 .page > * { animation: rise-in var(--d-3) var(--ease-out) both; }
-.page > .topbar { animation-name: fade-in; }
 .stagger > * { animation: rise-in var(--d-3) var(--ease-out) both; }
 .stagger > :nth-child(1) { animation-delay: 30ms; }
 .stagger > :nth-child(2) { animation-delay: 60ms; }

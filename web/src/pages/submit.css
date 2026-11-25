@@ -65,7 +65,7 @@
 .sb-ok { color: var(--green); display: inline-flex; }
 
 /* Live Stage Preview Card */
-.sb-preview-col { position: sticky; top: 80px; }
+.sb-preview-col { position: sticky; top: calc(var(--topbar-h) + 20px); }
 .sb-preview-head { font-size: 11px; letter-spacing: 0.14em; color: var(--green); margin-bottom: 10px; }
 .sb-prev-card {
   border-radius: var(--r-lg);
