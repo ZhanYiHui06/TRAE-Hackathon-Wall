@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i18n';
@@ -383,6 +383,41 @@ export default function Universe() {
     else if (team.keywords) cta = { to: '/draw', label: t('viewTopic') };
   }
 
+  const segRef = useRef<HTMLDivElement>(null);
+  const segThumbRef = useRef<HTMLSpanElement>(null);
+  const segReady = useRef(false);
+
+  const syncSegThumb = useCallback((animate: boolean) => {
+    const seg = segRef.current;
+    const thumb = segThumbRef.current;
+    if (!seg || !thumb) return;
+    const active = seg.querySelector<HTMLButtonElement>('button[aria-selected="true"]');
+    if (!active) return;
+    if (!animate) thumb.style.transition = 'none';
+    else thumb.style.transition = '';
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+    thumb.style.opacity = '1';
+    if (!animate) {
+      // Force layout commit so the subsequent user switch animates smoothly
+      void thumb.offsetWidth;
+      thumb.style.transition = '';
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    syncSegThumb(segReady.current);
+    segReady.current = true;
+  }, [view, lang, people?.length, teams?.length, syncSegThumb]);
+
+  useEffect(() => {
+    const seg = segRef.current;
+    if (!seg || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncSegThumb(false));
+    ro.observe(seg);
+    return () => ro.disconnect();
+  }, [syncSegThumb]);
+
   const switchView = useCallback((next: 'globe' | 'builders' | 'teams') => {
     setView(next);
     if (next !== 'globe') window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -399,7 +434,8 @@ export default function Universe() {
       {/* Persistent fixed top command bar — stays pixel-locked across Globe / Builders / Teams */}
       {view !== 'globe' && <div className="hub-scrim" aria-hidden="true" />}
       <div className="hub-cmd">
-        <div className="hub-seg" role="tablist">
+        <div className="hub-seg" role="tablist" ref={segRef}>
+          <span className="hub-seg-thumb" ref={segThumbRef} aria-hidden="true" />
           <button type="button" role="tab" aria-selected={view === 'globe'} onClick={() => switchView('globe')}>
             <Icon name="globe" size={14} />{t('tabGlobe')}
           </button>
