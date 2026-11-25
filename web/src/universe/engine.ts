@@ -61,7 +61,7 @@ const GREEN = '50,240,140';
 const WHITE = '250,250,250';
 const CYAN = '96,210,255';
 
-const ATLAS_URL = '/dev-avatars.webp';
+const ATLAS_URL = '/dev-avatars.webp?v=2';
 const ATLAS_COLS = 6;
 const ATLAS_ROWS = 3;
 const ATLAS_COUNT = ATLAS_COLS * ATLAS_ROWS; // 18 distinct 3D avatars

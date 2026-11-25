@@ -191,7 +191,7 @@
   border-radius: 50%;
   background-color: #0c1317;
   background-image:
-    url('/dev-avatars.webp'),
+    url('/dev-avatars.webp?v=2'),
     radial-gradient(circle at 50% 94%, rgba(50, 240, 140, 0.24) 0%, transparent 70%),
     radial-gradient(circle at 50% 36%, #1c2a2e 0%, #0c1317 58%, #06080b 100%);
   background-size: 600% 300%, 100% 100%, 100% 100%;
