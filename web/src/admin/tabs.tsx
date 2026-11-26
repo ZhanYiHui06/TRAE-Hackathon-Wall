@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { catKey, errText, kwText, useLang, useT } from '../i18n';
-import { CATEGORIES, type AdminKeyword, type Category, type Criterion, type PublicParticipant, type Results, type ScreeningResults, type TeamWithSubmission } from '../types';
+import { CATEGORIES, type AdminKeyword, type Category, type Criterion, type PublicParticipant, type Results, type TeamWithSubmission } from '../types';
 import { Icon, Sheet, toast } from '../components/ui';
 import type { AdminCtx } from './Admin';
 import { useA } from './copy';
@@ -297,7 +297,7 @@ export function JudgesTab({ ov, run }: AdminCtx) {
             <div className="ad-judge" key={j.id} data-off={j.revoked}>
               <div className="ad-judge-head">
                 <strong>{j.name}</strong>
-                <span className="muted num">{t('scoredN', { s: j.screenedCount ?? 0, n: j.scoredCount })}</span>
+                <span className="muted num">{t('scoredN', { n: j.scoredCount })}</span>
                 {j.revoked && <span className="chip chip-warm">{t('revoked')}</span>}
               </div>
               <code className="ad-url">{url}</code>
@@ -369,191 +369,59 @@ export function CriteriaTab({ ov, run }: AdminCtx) {
 
 /* ───────────────────────── Results ───────────────────────── */
 
-export function ResultsTab({ ov, run }: AdminCtx) {
+export function ResultsTab(_: AdminCtx) {
   const t = useA();
   const { lang } = useLang();
-  const [subTab, setSubTab] = useState<'screening' | 'finals'>(() => (ov.settings.judgeStage === 'finals' ? 'finals' : 'screening'));
   const [res, setRes] = useState<Results | null>(null);
-  const [scr, setScr] = useState<ScreeningResults | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(ov.finalists));
-  const [pickedDirty, setPickedDirty] = useState(false);
-
-  const loadFinals = useCallback(() => {
-    api.admin.results().then(setRes).catch((e) => toast(errText(e, lang), 'error'));
-  }, [lang]);
-  const loadScreening = useCallback(() => {
-    api.admin.screening().then((d) => {
-      setScr(d);
-      if (!pickedDirty) setPicked(new Set(d.finalists));
-    }).catch((e) => toast(errText(e, lang), 'error'));
-  }, [lang, pickedDirty]);
-
-  useEffect(() => {
-    if (subTab === 'screening') loadScreening();
-    else loadFinals();
-  }, [subTab, loadScreening, loadFinals]);
-
+  const load = useCallback(() => { api.admin.results().then(setRes).catch((e) => toast(errText(e, lang), 'error')); }, [lang]);
+  useEffect(load, [load]);
   const fmt = (n: number | null | undefined) => (typeof n === 'number' ? n.toFixed(1) : '—');
-  const fmt2 = (n: number | null | undefined) => (typeof n === 'number' ? n.toFixed(2) : '—');
-
-  const togglePick = (teamId: string) => {
-    setPickedDirty(true);
-    setPicked((cur) => {
-      const next = new Set(cur);
-      if (next.has(teamId)) next.delete(teamId);
-      else next.add(teamId);
-      return next;
-    });
-  };
-
-  const selectTop10 = () => {
-    if (!scr) return;
-    setPickedDirty(true);
-    setPicked(new Set(scr.rows.slice(0, 10).map((r) => r.teamId)));
-  };
-
-  const saveFinalists = async () => {
-    if (!scr) return;
-    // Preserve ranked order from screening table
-    const orderedIds = scr.rows.filter((r) => picked.has(r.teamId)).map((r) => r.teamId);
-    const ok = await run(() => api.admin.setFinalists(orderedIds), t('finalistsSaved', { n: orderedIds.length }));
-    if (ok) {
-      setPickedDirty(false);
-      loadScreening();
-    }
-  };
 
   return (
     <>
-      <div className="ad-subtabs" role="tablist">
-        <button type="button" role="tab" aria-selected={subTab === 'screening'} onClick={() => setSubTab('screening')}>
-          {t('screeningTab')}
-        </button>
-        <button type="button" role="tab" aria-selected={subTab === 'finals'} onClick={() => setSubTab('finals')}>
-          {t('finalsTab')}
-        </button>
+      <p className="ad-lead">{t('resultsLead')}</p>
+      <div className="ad-row" style={{ marginBottom: 16 }}>
+        <button type="button" className="btn btn-sm" onClick={load}><Icon name="replay" size={14} />{t('refresh')}</button>
+        <button type="button" className="btn btn-sm" onClick={() => api.admin.exportCsv('results').catch((e) => toast(errText(e, lang), 'error'))}>{t('exResults')}</button>
       </div>
-
-      {subTab === 'screening' ? (
-        <>
-          <p className="ad-lead">{t('screeningLead')}</p>
-          <div className="ad-row" style={{ marginBottom: 16 }}>
-            <button type="button" className="btn btn-sm" onClick={loadScreening}><Icon name="replay" size={14} />{t('refresh')}</button>
-            <button type="button" className="btn btn-sm" onClick={selectTop10} disabled={!scr || scr.rows.length === 0}>{t('lockTop10')}</button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={saveFinalists} disabled={!scr || (!pickedDirty && picked.size === ov.finalists.length)}>
-              {t('saveFinalists', { n: picked.size })}
-            </button>
-            {ov.settings.judgeStage !== 'finals' && (
-              <button type="button" className="btn btn-sm btn-white" onClick={() => run(() => api.admin.settings({ judgeStage: 'finals' }), t('saved'))}>
-                {t('switchToFinals')} →
-              </button>
-            )}
-            <button type="button" className="btn btn-sm" onClick={() => api.admin.exportCsv('screening').catch((e) => toast(errText(e, lang), 'error'))}>
-              {t('exScreening')}
-            </button>
-          </div>
-
-          {scr && scr.rows.length === 0 && <p className="muted">{t('noScreening')}</p>}
-          {scr && scr.rows.length > 0 && (
-            <div className="ad-table-wrap">
-              <table className="ad-table ad-results ad-scr-table">
-                <thead>
-                  <tr>
-                    <th>{t('finalistCol')}</th>
-                    <th>{t('rank')}</th>
-                    <th>{t('teamCol')}</th>
-                    <th>{t('work')}</th>
-                    <th className="r">{t('judgeCount')}</th>
-                    <th className="r">{t('scrAvgCol')}</th>
-                    <th className="r">{t('scrSumCol')}</th>
-                    <th className="r">{t('scrFiveCol')}</th>
-                    {scr.judges.map((j) => <th key={j.id} className="r">{j.name}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {scr.rows.map((r, i) => (
-                    <Fragment key={r.teamId}>
-                      {i === 10 && (
-                        <tr className="ad-cutoff">
-                          <td colSpan={8 + scr.judges.length}><span>{t('top10Line')}</span></td>
-                        </tr>
-                      )}
-                      <tr data-top={picked.has(r.teamId)} data-in={picked.has(r.teamId) || undefined}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            className="ad-fin-chk"
-                            checked={picked.has(r.teamId)}
-                            onChange={() => togglePick(r.teamId)}
-                            aria-label={r.teamName}
-                          />
-                        </td>
-                        <td className="num"><span className="ad-rank">{r.voteCount ? r.rank : i + 1}</span></td>
-                        <td>
-                          <strong>{r.teamName}</strong>
-                          <div className="muted">{r.members.join(' · ')}</div>
-                        </td>
-                        <td>{r.title || <span className="muted">—</span>}</td>
-                        <td className="r num">{r.voteCount}</td>
-                        <td className="r num"><strong className="ad-total">{r.voteCount ? fmt2(r.avgScore) : '—'}</strong></td>
-                        <td className="r num">{r.voteCount ? r.totalPoints : '—'}</td>
-                        <td className="r num ad-v-pass">{r.highCount}</td>
-                        {scr.judges.map((j) => {
-                          const v = r.perJudge[j.id];
-                          return (
-                            <td key={j.id} className="r num">
-                              {typeof v === 'number' ? <span className="ad-vchip mono" data-s={v}>{v} 分</span> : <span className="muted">—</span>}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="ad-lead">{t('resultsLead')}</p>
-          <div className="ad-row" style={{ marginBottom: 16 }}>
-            <button type="button" className="btn btn-sm" onClick={loadFinals}><Icon name="replay" size={14} />{t('refresh')}</button>
-            <button type="button" className="btn btn-sm" onClick={() => api.admin.exportCsv('results').catch((e) => toast(errText(e, lang), 'error'))}>{t('exResults')}</button>
-          </div>
-          {res && res.rows.length === 0 && <p className="muted">{t('noResults')}</p>}
-          {res && res.rows.length > 0 && (
-            <div className="ad-table-wrap">
-              <table className="ad-table ad-results">
-                <thead>
-                  <tr>
-                    <th rowSpan={2}>{t('rank')}</th><th rowSpan={2}>{t('teamCol')}</th><th rowSpan={2}>{t('work')}</th>
-                    <th rowSpan={2} className="r">{t('judgeCount')}</th><th rowSpan={2} className="r">{t('avg')}</th>
-                    {res.criteria.length > 0 && <th colSpan={res.criteria.length} className="grp">{t('perCriterion')}</th>}
-                    {res.judges.length > 0 && <th colSpan={res.judges.length} className="grp">{t('perJudge')}</th>}
-                  </tr>
-                  <tr>
-                    {res.criteria.map((c) => <th key={c.id} className="r sub">{lang === 'zh' ? c.nameZh : c.nameEn}<i className="num"> {c.weight}%</i></th>)}
-                    {res.judges.map((j) => <th key={j.id} className="r sub">{j.name}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {res.rows.map((r) => (
-                    <tr key={r.teamId} data-top={r.rank <= 3 && r.judgeCount > 0}>
-                      <td className="num"><span className="ad-rank">{r.judgeCount ? r.rank : '—'}</span></td>
-                      <td><strong>{r.teamName}</strong><div className="muted">{r.members.join(' · ')}</div></td>
-                      <td>{r.title || <span className="muted">—</span>}</td>
-                      <td className="r num">{r.judgeCount}</td>
-                      <td className="r num"><strong className="ad-total">{r.judgeCount ? fmt(r.avgTotal) : '—'}</strong></td>
-                      {res.criteria.map((c) => <td key={c.id} className="r num">{r.judgeCount ? fmt(r.perCriterion?.[c.id]) : '—'}</td>)}
-                      {res.judges.map((j) => <td key={j.id} className="r num">{fmt(r.perJudge?.[j.id])}</td>)}
+      {res && res.rows.length === 0 && <p className="muted">{t('noResults')}</p>}
+      {res && res.rows.length > 0 && (
+        <div className="ad-table-wrap">
+          <table className="ad-table ad-results">
+            <thead>
+              <tr>
+                <th rowSpan={2}>{t('rank')}</th><th rowSpan={2}>{t('teamCol')}</th><th rowSpan={2}>{t('work')}</th>
+                <th rowSpan={2} className="r">{t('judgeCount')}</th><th rowSpan={2} className="r">{t('avg')}</th>
+                {res.criteria.length > 0 && <th colSpan={res.criteria.length} className="grp">{t('perCriterion')}</th>}
+                {res.judges.length > 0 && <th colSpan={res.judges.length} className="grp">{t('perJudge')}</th>}
+              </tr>
+              <tr>
+                {res.criteria.map((c) => <th key={c.id} className="r sub">{lang === 'zh' ? c.nameZh : c.nameEn}<i className="num"> {c.weight}%</i></th>)}
+                {res.judges.map((j) => <th key={j.id} className="r sub">{j.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {res.rows.map((r, i) => (
+                <Fragment key={r.teamId}>
+                  {i === 6 && (
+                    <tr className="ad-cutoff">
+                      <td colSpan={5 + res.criteria.length + res.judges.length}><span>{t('top6Line')}</span></td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+                  )}
+                  <tr data-top={r.rank <= 6 && r.judgeCount > 0}>
+                    <td className="num"><span className="ad-rank">{r.judgeCount ? r.rank : '—'}</span></td>
+                    <td><strong>{r.teamName}</strong><div className="muted">{r.members.join(' · ')}</div></td>
+                    <td>{r.title || <span className="muted">—</span>}</td>
+                    <td className="r num">{r.judgeCount}</td>
+                    <td className="r num"><strong className="ad-total">{r.judgeCount ? fmt(r.avgTotal) : '—'}</strong></td>
+                    {res.criteria.map((c) => <td key={c.id} className="r num">{r.judgeCount ? fmt(r.perCriterion?.[c.id]) : '—'}</td>)}
+                    {res.judges.map((j) => <td key={j.id} className="r num">{fmt(r.perJudge?.[j.id])}</td>)}
+                  </tr>
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

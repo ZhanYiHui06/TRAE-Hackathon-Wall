@@ -31,7 +31,7 @@ describe('public + checkin', () => {
   test('state, keywords, default criteria and settings', async () => {
     const st = await s.api('GET', '/api/state');
     assert.equal(st.status, 200);
-    assert.deepEqual(st.body.settings, { checkinOpen: true, teamingOpen: true, drawOpen: false, submissionOpen: false, showcaseOpen: false, judgeStage: 'screening' });
+    assert.deepEqual(st.body.settings, { checkinOpen: true, teamingOpen: true, drawOpen: false, submissionOpen: false, showcaseOpen: false });
     assert.deepEqual(st.body.counts, { participants: 0, teams: 0, drawn: 0, submitted: 0 });
     const kw = await s.api('GET', '/api/keywords');
     assert.equal(kw.body.scene.length, 3);
@@ -386,55 +386,9 @@ describe('submission + showcase + judging', () => {
     const bytes = Buffer.from(await csv.arrayBuffer());
     assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
     assert.match(bytes.toString('utf8'), /排名,队名/);
-    for (const type of ['participants', 'teams', 'screening']) {
+    for (const type of ['participants', 'teams']) {
       assert.equal((await fetch(`${s.base}/api/admin/export.csv?type=${type}`, { headers: { authorization: `Bearer ${admin}` } })).status, 200);
     }
-  });
-
-  test('screening 1-5 quick scores, average ranking, finalist lock and stage switch', async () => {
-    const admin = await s.adminToken();
-    const { a } = await setup();
-    const p2 = await pair('丙', '丁', '第二队');
-    await pair('戊', '己', '未提交队');
-    await s.setSettings({ submissionOpen: true });
-    for (const [p, title] of [[a, '作品A'], [p2.a, '作品B']]) {
-      await s.api('POST', '/api/teams/mine/draw', { token: p.token });
-      await s.api('POST', '/api/teams/mine/submission', { token: p.token, form: submitForm({ title, description: 'desc', demoUrl: '' }, makePng()) });
-    }
-    const j1 = (await s.api('POST', '/api/admin/judges', { token: admin, body: { name: '初筛评委1' } })).body;
-    const j2 = (await s.api('POST', '/api/admin/judges', { token: admin, body: { name: '初筛评委2' } })).body;
-
-    // Default stage is screening → only submitted teams appear
-    const jm = (await s.api('GET', '/api/judge/me', { token: j1.token })).body;
-    assert.equal(jm.stage, 'screening');
-    assert.equal(jm.teams.length, 2);
-    const [t1, t2] = jm.teams.map((x) => x.teamId);
-
-    // Validation
-    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 6 } })).body.error, 'BAD_SCORE');
-    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 0 } })).body.error, 'BAD_SCORE');
-    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 3.5 } })).body.error, 'BAD_SCORE');
-
-    // j1: t1=5, t2=3; j2: t1=4, t2=2 -> t1 avg 4.5 (total 9, 1 five), t2 avg 2.5 (total 5, 0 fives)
-    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 5 } });
-    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j1.token, body: { score: 3 } });
-    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j2.token, body: { score: 4 } });
-    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j2.token, body: { score: 2 } });
-
-    const scr = (await s.api('GET', '/api/admin/screening', { token: admin })).body;
-    assert.deepEqual(scr.rows.map((r) => [r.teamId, r.avgScore, r.totalPoints, r.highCount, r.voteCount]), [
-      [t1, 4.5, 9, 1, 2],
-      [t2, 2.5, 5, 0, 2],
-    ]);
-
-    // Lock only t1 as finalist and switch to finals mode
-    const fin = await s.api('PUT', '/api/admin/finalists', { token: admin, body: { teamIds: [t1] } });
-    assert.deepEqual(fin.body.finalists, [t1]);
-    await s.setSettings({ judgeStage: 'finals' });
-
-    const jmFinals = (await s.api('GET', '/api/judge/me', { token: j1.token })).body;
-    assert.equal(jmFinals.stage, 'finals');
-    assert.deepEqual(jmFinals.teams.map((x) => x.teamId), [t1]);
   });
 });
 

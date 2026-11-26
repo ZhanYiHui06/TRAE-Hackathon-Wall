@@ -125,9 +125,8 @@ function OverviewTab({ ov, run }: AdminCtx) {
   const t = useA();
   const { lang } = useLang();
   const c = ov.counts;
-  const exportCsv = (type: 'participants' | 'teams' | 'screening' | 'results') =>
+  const exportCsv = (type: 'participants' | 'teams' | 'results') =>
     api.admin.exportCsv(type).catch((e) => toast(errText(e, lang), 'error'));
-  const stage = ov.settings.judgeStage || 'screening';
   return (
     <>
       <div className="ad-stats stagger">
@@ -135,40 +134,6 @@ function OverviewTab({ ov, run }: AdminCtx) {
           <div className="ad-stat" key={k}><b className="num"><Num value={v} /></b><span>{t(k)}</span></div>
         ))}
       </div>
-
-      <section className="ad-sec">
-        <h2>{t('judgeStageTitle')}</h2>
-        <p className="ad-lead">{t('judgeStageLead')}</p>
-        <div className="ad-stage-grid">
-          <button
-            type="button"
-            className="ad-stage-card"
-            data-on={stage === 'screening'}
-            onClick={() => stage !== 'screening' && run(() => api.admin.settings({ judgeStage: 'screening' }), t('saved'))}
-          >
-            <div className="ad-stage-head">
-              <strong>{t('stageScreening')}</strong>
-              {stage === 'screening' && <span className="chip chip-ok">{t('active')}</span>}
-            </div>
-            <p>{t('stageScreeningD')}</p>
-          </button>
-          <button
-            type="button"
-            className="ad-stage-card"
-            data-on={stage === 'finals'}
-            onClick={() => stage !== 'finals' && run(() => api.admin.settings({ judgeStage: 'finals' }), t('saved'))}
-          >
-            <div className="ad-stage-head">
-              <strong>{t('stageFinals')}</strong>
-              {stage === 'finals' && <span className="chip chip-ok">{t('active')}</span>}
-            </div>
-            <p>
-              {t('stageFinalsD')}
-              {ov.finalists.length > 0 && `（${t('lockedFinalistsN', { n: ov.finalists.length })}）`}
-            </p>
-          </button>
-        </div>
-      </section>
 
       <section className="ad-sec">
         <h2>{t('phases')}</h2>
@@ -202,7 +167,6 @@ function OverviewTab({ ov, run }: AdminCtx) {
         <div className="ad-row">
           <button type="button" className="btn" onClick={() => exportCsv('participants')}>{t('exParticipants')}</button>
           <button type="button" className="btn" onClick={() => exportCsv('teams')}>{t('exTeams')}</button>
-          <button type="button" className="btn" onClick={() => exportCsv('screening')}>{t('exScreening')}</button>
           <button type="button" className="btn" onClick={() => exportCsv('results')}>{t('exResults')}</button>
         </div>
       </section>
