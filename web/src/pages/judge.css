@@ -165,6 +165,7 @@
 
 /* ---- Single Large-Card Deck ---- */
 .scr-deck { display: flex; flex-direction: column; gap: 16px; }
+.scr-stage { overflow: hidden; border-radius: 20px; }
 
 .scr-card {
   display: grid; grid-template-columns: minmax(0, 1fr);
@@ -172,20 +173,25 @@
   background: var(--bg-1);
   border: 1px solid var(--line-2);
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: transform 0.2s var(--ease-out), opacity 0.2s var(--ease-out), border-color 0.2s;
-  animation: scrCardIn 0.22s var(--ease-out) both;
+  transition: transform 0.16s cubic-bezier(0.4, 0, 1, 1), opacity 0.16s ease-in, border-color 0.2s;
+  will-change: transform, opacity;
 }
-@keyframes scrCardIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.scr-card[data-dir="next"] { animation: scrInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.scr-card[data-dir="prev"] { animation: scrInLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes scrInRight {
+  from { opacity: 0; transform: translateX(52px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes scrInLeft {
+  from { opacity: 0; transform: translateX(-52px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 .scr-card[data-score="5"] { border-color: rgba(50, 240, 140, 0.48); }
 .scr-card[data-score="4"] { border-color: rgba(50, 240, 140, 0.28); }
 .scr-card[data-score="3"] { border-color: rgba(255, 255, 255, 0.2); }
 
-.scr-card[data-flash="high"] { transform: translateX(20px) scale(0.988); opacity: 0.48; border-color: var(--green); }
-.scr-card[data-flash="mid"] { transform: translateY(-6px) scale(0.992); opacity: 0.56; }
-.scr-card[data-flash="low"] { transform: translateX(-20px) scale(0.988); opacity: 0.42; }
+.scr-card[data-exit="next"] { animation: none; transform: translateX(-56px) scale(0.98); opacity: 0; }
+.scr-card[data-exit="prev"] { animation: none; transform: translateX(56px) scale(0.98); opacity: 0; }
 
 /* Left visual showcase panel: true 16:9 cover (zero cropping) + demo link bar */
 .scr-visual {

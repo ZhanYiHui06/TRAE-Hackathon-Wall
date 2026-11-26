@@ -210,7 +210,8 @@ function ScreeningView({
   const [filter, setFilter] = useState<FilterKey>('all');
   const [sortByScore, setSortByScore] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const [flash, setFlash] = useState<number | null>(null);
+  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
+  const [exiting, setExiting] = useState<'next' | 'prev' | null>(null);
   const [doneBanner, setDoneBanner] = useState(false);
   const advanceTimerRef = useRef<number>(0);
 
@@ -267,10 +268,11 @@ function ScreeningView({
     });
 
     if (autoAdvance) {
-      setFlash(score);
+      setSlideDir('next');
+      setExiting('next');
       window.clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = window.setTimeout(() => {
-        setFlash(null);
+        setExiting(null);
         const curIdx = teams.findIndex((x) => x.teamId === tm.teamId);
         const after = teams.slice(curIdx + 1);
         const before = teams.slice(0, Math.max(0, curIdx));
@@ -287,16 +289,23 @@ function ScreeningView({
         } else {
           setDoneBanner(true);
         }
-      }, 200);
+      }, 165);
     }
   }, [lang, onDataChange, onInvalid, teams, token]);
 
   const step = useCallback((delta: number) => {
     if (!teams.length) return;
+    const dir = delta >= 0 ? 'next' : 'prev';
     setDoneBanner(false);
-    const curIdx = teams.findIndex((x) => x.teamId === currentId);
-    const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + teams.length) % teams.length;
-    setCurrentId(teams[nextIdx].teamId);
+    setSlideDir(dir);
+    setExiting(dir);
+    window.clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = window.setTimeout(() => {
+      setExiting(null);
+      const curIdx = teams.findIndex((x) => x.teamId === currentId);
+      const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + teams.length) % teams.length;
+      setCurrentId(teams[nextIdx].teamId);
+    }, 145);
   }, [currentId, teams]);
 
   // Keyboard shortcuts in single-card deck mode: 1–5 to rate, ← / → to navigate
@@ -422,12 +431,14 @@ function ScreeningView({
             </section>
           ) : current ? (
             <section className="scr-deck">
-              <article
-                key={current.teamId}
-                className="scr-card"
-                data-score={current.myScreeningScore ?? undefined}
-                data-flash={flash != null ? (flash >= 4 ? 'high' : flash === 3 ? 'mid' : 'low') : undefined}
-              >
+              <div className="scr-stage">
+                <article
+                  key={current.teamId}
+                  className="scr-card"
+                  data-score={current.myScreeningScore ?? undefined}
+                  data-dir={slideDir}
+                  data-exit={exiting || undefined}
+                >
                 {/* Left visual column: full 16:9 uncropped cover + clean Demo link bar */}
                 <div className="scr-visual">
                   <div className="scr-media">
@@ -513,6 +524,7 @@ function ScreeningView({
                   </div>
                 </div>
               </article>
+              </div>
 
               {/* 5 Quick-Rate Score Buttons (1–5) */}
               <div className="scr-rate-row" role="group" aria-label="Quick score 1 to 5">
