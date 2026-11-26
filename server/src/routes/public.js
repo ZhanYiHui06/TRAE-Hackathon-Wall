@@ -1,12 +1,13 @@
 import { fail, str, skillsList, demoUrl, sniffImage } from '../util.js';
 
 /** @param {import('fastify').FastifyInstance} app @param {any} ctx */
-export default async function publicRoutes(app, { store, cache, bus, auth }) {
+export default async function publicRoutes(app, { store, cache, bus, auth, interpret }) {
   const settings = () => store.getSettings();
   const requireTeaming = () => { if (!settings().teamingOpen) throw fail(403, 'TEAMING_CLOSED', '组队通道已关闭'); };
   const teamsChanged = () => { bus.emit('teams'); bus.emit('participants'); };
 
   app.get('/api/state', async () => cache.get('state', () => ({ settings: settings(), counts: store.counts() })));
+  app.get('/api/interpret', async () => interpret.publicState());
   app.get('/api/keywords', async () => cache.get('keywords', () => store.listKeywordsActive()));
   app.get('/api/participants', async () => cache.get('participants', () => store.listParticipants()));
   app.get('/api/teams', async () => cache.get('teams', () => store.listTeams()));

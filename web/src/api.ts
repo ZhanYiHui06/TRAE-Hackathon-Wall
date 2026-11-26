@@ -1,5 +1,6 @@
 import type {
-  AdminJudge, AdminKeyword, AdminOverview, Category, Criterion, DrawEvent, DrawResult, Invite, JudgeMe,
+  AdminJudge, AdminKeyword, AdminOverview, Category, Criterion, DrawEvent, DrawResult,
+  InterpretAdminStatus, InterpretLine, InterpretPublicState, Invite, JudgeMe,
   Keyword, KeywordPool, Me, PublicParticipant, PublicTeam, Results, Settings, ShowcaseItem, State, Submission,
 } from './types';
 
@@ -108,6 +109,7 @@ export const api = {
     upload<Submission>('/api/teams/mine/submission', form, onProgress),
   showcase: () => req<ShowcaseItem[]>('GET', '/api/showcase'),
   recentDraws: () => req<DrawEvent[]>('GET', '/api/draws/recent'),
+  interpret: () => req<InterpretPublicState>('GET', '/api/interpret'),
 
   judge: {
     me: (token: string) => req<JudgeMe>('GET', '/api/judge/me', { bearer: token }),
@@ -147,6 +149,25 @@ export const api = {
     deleteTeam: (id: string) => req<unknown>('DELETE', `/api/admin/teams/${id}`, 'a'),
     deleteSubmission: (teamId: string) => req<unknown>('DELETE', `/api/admin/submissions/${teamId}`, 'a'),
     reset: (keepJudges: boolean) => req<unknown>('POST', '/api/admin/reset', 'a', { confirm: 'RESET', keepJudges }),
+    interpret: {
+      status: () => req<InterpretAdminStatus>('GET', '/api/admin/interpret', 'a'),
+      saveConfig: (patch: { apiKey?: string; baseUrl?: string; model?: string; sourceLang?: string; targetLang?: string }) =>
+        req<InterpretAdminStatus>('PATCH', '/api/admin/interpret/config', 'a', patch),
+      start: () => req<InterpretAdminStatus>('POST', '/api/admin/interpret/start', 'a', {}),
+      stop: () => req<InterpretAdminStatus>('POST', '/api/admin/interpret/stop', 'a', {}),
+      manual: (source: string, translation: string) =>
+        req<InterpretLine>('POST', '/api/admin/interpret/manual', 'a', { source, translation }),
+      clear: () => req<{ ok: true }>('DELETE', '/api/admin/interpret/lines', 'a'),
+      async pushAudio(pcm: ArrayBuffer) {
+        const res = await fetch('/api/admin/interpret/audio', {
+          method: 'POST',
+          headers: { ...authHeader('a'), 'content-type': 'application/octet-stream' },
+          body: pcm,
+        });
+        if (!res.ok) throw await parseError(res);
+        return res.json() as Promise<{ ok: boolean; live: boolean; connected?: boolean; taskStarted?: boolean; lastError?: string }>;
+      },
+    },
     /** CSV needs the Bearer header, so fetch → blob → download. */
     async exportCsv(type: 'participants' | 'teams' | 'results') {
       const res = await fetch(`/api/admin/export.csv?type=${type}`, { headers: authHeader('a') });

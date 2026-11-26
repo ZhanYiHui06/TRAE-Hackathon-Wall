@@ -12,7 +12,7 @@ const useL = createT({
   zh: {
     eyebrow: 'TOPIC DRAW',
     title: '三枚关键词，一道命题',
-    lead: '场景、动作、脑洞三轨同步解锁，组合即为你们今天的产品挑战。',
+    lead: '主题领域、产品玩法、风格加分三轨同步解锁，组合即为你们今天的产品挑战。',
     noTeam: '抽题以队伍为单位。请先回到选手大厅创建队伍或接受邀请。',
     toUniverse: '返回选手大厅',
     closed: '抽题尚未开放，请留意主持人的现场口令。',
@@ -30,7 +30,7 @@ const useL = createT({
   en: {
     eyebrow: 'TOPIC DRAW',
     title: 'Three keywords, one brief',
-    lead: 'Scene, action, and twist lock in across three reels to forge today’s build prompt.',
+    lead: 'Domain, mechanic, and style lock in across three reels to forge today’s build prompt.',
     noTeam: 'The draw is per team. Head back to the hub to form a team or accept an invite.',
     toUniverse: 'Back to builder hub',
     closed: 'The draw is not open yet — wait for the host’s cue.',

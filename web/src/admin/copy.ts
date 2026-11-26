@@ -3,7 +3,7 @@ import { createT } from '../i18n';
 export const useA = createT({
   zh: {
     title: '活动后台', login: '登录', password: '管理员密码', logout: '退出登录',
-    tabOverview: '总览与阶段', tabKeywords: '关键词', tabPeople: '队伍与选手', tabJudges: '评委', tabCriteria: '评分维度', tabResults: '成绩', tabDanger: '危险操作',
+    tabOverview: '总览与阶段', tabKeywords: '关键词', tabPeople: '队伍与选手', tabJudges: '评委', tabCriteria: '评分维度', tabResults: '成绩', tabInterpret: '同声传译', tabDanger: '危险操作',
     participants: '已签到', teams: '队伍', drawn: '已抽题', submitted: '已提交',
     phases: '阶段开关', phasesLead: '开关即时生效，所有在线页面会同步更新。',
     checkinOpen: '签到', checkinOpenD: '允许新选手签到（找回身份始终可用）',
@@ -57,7 +57,7 @@ export const useA = createT({
   },
   en: {
     title: 'Event admin', login: 'Sign in', password: 'Admin password', logout: 'Sign out',
-    tabOverview: 'Overview & phases', tabKeywords: 'Keywords', tabPeople: 'Teams & people', tabJudges: 'Judges', tabCriteria: 'Criteria', tabResults: 'Results', tabDanger: 'Danger zone',
+    tabOverview: 'Overview & phases', tabKeywords: 'Keywords', tabPeople: 'Teams & people', tabJudges: 'Judges', tabCriteria: 'Criteria', tabResults: 'Results', tabInterpret: 'Interpretation', tabDanger: 'Danger zone',
     participants: 'Checked in', teams: 'Teams', drawn: 'Drawn', submitted: 'Submitted',
     phases: 'Phase switches', phasesLead: 'Switches apply instantly — every open page updates live.',
     checkinOpen: 'Check-in', checkinOpenD: 'New participants can check in (recovery always works)',

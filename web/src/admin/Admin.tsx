@@ -6,12 +6,13 @@ import type { AdminOverview, Settings } from '../types';
 import { Loading, TopBar, toast } from '../components/ui';
 import { useA } from './copy';
 import { CriteriaTab, DangerTab, JudgesTab, KeywordsTab, PeopleTab, ResultsTab } from './tabs';
+import { InterpretTab } from './InterpretTab';
 import { Num } from '../components/motion';
 import './admin.css';
 
-const TABS = ['overview', 'keywords', 'people', 'judges', 'criteria', 'results', 'danger'] as const;
+const TABS = ['overview', 'keywords', 'people', 'judges', 'criteria', 'results', 'interpret', 'danger'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_KEY = { overview: 'tabOverview', keywords: 'tabKeywords', people: 'tabPeople', judges: 'tabJudges', criteria: 'tabCriteria', results: 'tabResults', danger: 'tabDanger' } as const;
+const TAB_KEY = { overview: 'tabOverview', keywords: 'tabKeywords', people: 'tabPeople', judges: 'tabJudges', criteria: 'tabCriteria', results: 'tabResults', interpret: 'tabInterpret', danger: 'tabDanger' } as const;
 const SWITCHES: (keyof Settings)[] = ['checkinOpen', 'teamingOpen', 'drawOpen', 'submissionOpen', 'showcaseOpen'];
 
 export type AdminCtx = {
@@ -113,6 +114,7 @@ export default function Admin() {
           : tab === 'judges' ? <JudgesTab {...ctx} />
           : tab === 'criteria' ? <CriteriaTab {...ctx} />
           : tab === 'results' ? <ResultsTab {...ctx} />
+          : tab === 'interpret' ? <InterpretTab />
           : <DangerTab {...ctx} />}
       </main>
     </div>

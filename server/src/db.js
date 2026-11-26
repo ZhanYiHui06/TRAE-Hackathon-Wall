@@ -99,6 +99,14 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS interpret_lines (
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL DEFAULT '',
+  translation TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_interpret_created ON interpret_lines(created_at);
 `;
 
 export const DEFAULT_CRITERIA = [

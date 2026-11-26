@@ -2,7 +2,7 @@ import { CATEGORIES } from '../store.js';
 import { fail, str, skillsList, safeEqual, toCsv } from '../util.js';
 
 /** @param {import('fastify').FastifyInstance} app @param {any} ctx */
-export default async function adminRoutes(app, { store, bus, auth, config }) {
+export default async function adminRoutes(app, { store, bus, auth, config, interpret }) {
   // ---- login with naive per-IP rate limit (10 attempts / minute)
   /** @type {Map<string, { n: number, reset: number }>} */
   const attempts = new Map();
@@ -180,7 +180,7 @@ export default async function adminRoutes(app, { store, bus, auth, config }) {
         rows = [['姓名', '专业', '班级', '擅长', '队伍', '签到时间']];
         for (const p of store.listParticipants()) rows.push([p.name, p.major, p.className, p.skills.join('、'), p.teamName ?? '', fmtTime(p.createdAt)]);
       } else if (type === 'teams') {
-        rows = [['队名', '队长', '队员', '场景与人群', '核心动作与冲突', '限制与脑洞', '抽题时间', '作品名', '简介', 'Demo 链接', '封面', '提交时间']];
+        rows = [['队名', '队长', '队员', '主题领域', '产品玩法', '风格与加分', '抽题时间', '作品名', '简介', 'Demo 链接', '封面', '提交时间']];
         for (const t of store.listTeams(true)) {
           const s = t.submission;
           rows.push([t.name, t.members.find((m) => m.isCaptain)?.name ?? '', t.members.map((m) => m.name).join('、'),
@@ -204,5 +204,33 @@ export default async function adminRoutes(app, { store, bus, auth, config }) {
         .header('Cache-Control', 'no-store');
       return toCsv(rows);
     });
+
+    // ---- live simultaneous interpretation (admin key config + idle-phone mic broadcaster)
+    r.get('/api/admin/interpret', async () => interpret.adminStatus());
+    r.patch('/api/admin/interpret/config', async (req) => {
+      const b = req.body ?? {};
+      store.setInterpretConfig({
+        ...(typeof b.apiKey === 'string' ? { apiKey: b.apiKey } : {}),
+        ...(typeof b.baseUrl === 'string' ? { baseUrl: b.baseUrl } : {}),
+        ...(typeof b.model === 'string' ? { model: b.model } : {}),
+        ...(typeof b.sourceLang === 'string' ? { sourceLang: b.sourceLang } : {}),
+        ...(typeof b.targetLang === 'string' ? { targetLang: b.targetLang } : {}),
+      });
+      return interpret.adminStatus();
+    });
+    r.post('/api/admin/interpret/start', async () => interpret.start());
+    r.post('/api/admin/interpret/audio', async (req) => {
+      const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      return interpret.pushAudio(buf);
+    });
+    r.post('/api/admin/interpret/stop', async () => interpret.stop());
+    r.post('/api/admin/interpret/manual', async (req) => {
+      const b = req.body ?? {};
+      const source = str(b.source, '原文', 500);
+      const translation = str(b.translation, '译文', 500);
+      if (!source && !translation) throw fail(400, 'BAD_REQUEST', '请填写原文或译文');
+      return interpret.pushManual({ source, translation });
+    });
+    r.delete('/api/admin/interpret/lines', async () => interpret.clear());
   });
 }

@@ -821,7 +821,7 @@ function BuilderSheet(props: {
         : `${size}/2 · ${t('teamOpen')}`
     : t('solo');
   const showFooter = isSelf || !!received || !!sent || !block || (!!block && !targetAlreadyClosed);
-  const serial = `NTU-26 // #${String((hash32(p.id) % 899) + 100)}`;
+  const serial = `#${String((hash32(p.id) % 899) + 100)}`;
 
   return (
     <LanyardBadge

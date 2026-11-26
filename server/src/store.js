@@ -629,5 +629,64 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       })();
       for (const f of fs.readdirSync(uploadsDir)) fs.rmSync(path.join(uploadsDir, f), { force: true, recursive: true });
     },
+
+    // ---- live simultaneous interpretation
+    getInterpretConfig() {
+      const r = db.prepare("SELECT value FROM settings WHERE key = 'interpret_config'").get();
+      const base = {
+        apiKey: '',
+        baseUrl: 'https://llm-h1lxvxlrxszee6w0.cn-beijing.maas.aliyuncs.com/api/v1',
+        model: 'qwen3.8-livetranslate-flash-realtime',
+        sourceLang: 'zh',
+        targetLang: 'en',
+      };
+      if (!r) return base;
+      try {
+        const parsed = JSON.parse(r.value);
+        return {
+          ...base,
+          ...(typeof parsed.apiKey === 'string' ? { apiKey: parsed.apiKey } : {}),
+          ...(typeof parsed.baseUrl === 'string' && parsed.baseUrl ? { baseUrl: parsed.baseUrl } : {}),
+          ...(typeof parsed.model === 'string' && parsed.model ? { model: parsed.model } : {}),
+          ...(typeof parsed.sourceLang === 'string' ? { sourceLang: parsed.sourceLang } : {}),
+          ...(typeof parsed.targetLang === 'string' ? { targetLang: parsed.targetLang } : {}),
+        };
+      } catch { return base; }
+    },
+    setInterpretConfig(patch = {}) {
+      const cur = this.getInterpretConfig();
+      const next = { ...cur };
+      if (typeof patch.apiKey === 'string') next.apiKey = patch.apiKey.trim();
+      if (typeof patch.baseUrl === 'string' && /^(https?|wss?):\/\/\S+$/i.test(patch.baseUrl.trim())) {
+        next.baseUrl = patch.baseUrl.trim().replace(/\/+$/, '');
+      }
+      if (typeof patch.model === 'string' && patch.model.trim()) {
+        next.model = patch.model.trim().slice(0, 120);
+      }
+      if (typeof patch.sourceLang === 'string' && ['zh', 'en', 'auto'].includes(patch.sourceLang)) next.sourceLang = patch.sourceLang;
+      if (typeof patch.targetLang === 'string' && ['en', 'zh'].includes(patch.targetLang)) next.targetLang = patch.targetLang;
+      db.prepare("INSERT INTO settings (key, value) VALUES ('interpret_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(next));
+      return next;
+    },
+    listInterpretLines(limit = 300) {
+      const rows = db.prepare('SELECT id, source, translation, created_at FROM interpret_lines ORDER BY created_at DESC, id DESC LIMIT ?').all(limit);
+      return rows.reverse().map((r) => ({ id: r.id, source: r.source, translation: r.translation, createdAt: r.created_at }));
+    },
+    addInterpretLine({ source = '', translation = '', createdAt = Date.now() }) {
+      const id = newId('int');
+      db.prepare('INSERT INTO interpret_lines (id, source, translation, created_at) VALUES (?, ?, ?, ?)').run(id, source, translation, createdAt);
+      return { id, source, translation, createdAt };
+    },
+    updateInterpretLine(id, { source, translation }) {
+      const row = db.prepare('SELECT id, source, translation, created_at FROM interpret_lines WHERE id = ?').get(id);
+      if (!row) return null;
+      const nextSource = typeof source === 'string' ? source : row.source;
+      const nextTrans = typeof translation === 'string' ? translation : row.translation;
+      db.prepare('UPDATE interpret_lines SET source = ?, translation = ? WHERE id = ?').run(nextSource, nextTrans, id);
+      return { id: row.id, source: nextSource, translation: nextTrans, createdAt: row.created_at };
+    },
+    clearInterpretLines() {
+      db.prepare('DELETE FROM interpret_lines').run();
+    },
   };
 }

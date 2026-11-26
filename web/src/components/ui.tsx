@@ -30,6 +30,8 @@ const PATHS = {
   chevronRight: 'M9 6l6 6-6 6',
   userPlus: 'M15 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 8v6M16 11h6',
   external: 'M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6',
+  captions: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm3 6h4m3 0h3m-10 4h6m3 0h1',
+  mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 1 1-6 0V6a3 3 0 0 1 3-3Zm6 9a6 6 0 0 1-12 0m6 6v3m-4 0h8',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -92,6 +94,7 @@ function defaultBrandTo(pathname: string) {
 }
 
 export function TopBarHost({ children }: { children: ReactNode }) {
+  const t = useT();
   const { pathname } = useLocation();
   const isScreen = pathname.startsWith('/screen/');
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
@@ -111,6 +114,16 @@ export function TopBarHost({ children }: { children: ReactNode }) {
           <Brand to={brandTo} />
           <div className="topbar-actions">
             <div ref={setSlot} className="topbar-slot" />
+            <Link
+              to="/interpret"
+              className="topbar-interpret"
+              data-on={pathname === '/interpret' || undefined}
+              title={t('nav.interpret')}
+              aria-label={t('nav.interpret')}
+            >
+              <Icon name="captions" size={14} />
+              <span>{t('nav.interpretShort')}</span>
+            </Link>
             <LangToggle />
           </div>
         </header>

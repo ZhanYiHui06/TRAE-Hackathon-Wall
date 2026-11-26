@@ -74,3 +74,19 @@ export type ResultRow = {
   perCriterion: Record<string, number>; perJudge: Record<string, number | null>;
 };
 export type Results = { criteria: Criterion[]; judges: { id: string; name: string }[]; rows: ResultRow[] };
+
+export type InterpretLine = { id: string; source: string; translation: string; createdAt: number };
+export type InterpretDraft = { sentenceId: string; source: string; translation: string; createdAt: number };
+export type InterpretStateEvent = { live: boolean; connected: boolean; sourceLang: string; targetLang: string };
+export type InterpretPublicState = InterpretStateEvent & { lines: InterpretLine[]; draft: InterpretDraft | null };
+export type InterpretAdminStatus = InterpretStateEvent & {
+  taskStarted: boolean;
+  hasApiKey: boolean;
+  maskedKey: string;
+  baseUrl: string;
+  model: string;
+  lastError: string;
+  lineCount: number;
+  recentLines: InterpretLine[];
+  draft: InterpretDraft | null;
+};

@@ -10,7 +10,7 @@
   white-space: nowrap;
 }
 @media (max-width: 540px) {
-  .hub-phase { padding: 3px 7px; gap: 4px; font-size: 10.5px; }
+  .hub-phase { display: none; }
 }
 .hub-phase i { width: 6px; height: 6px; border-radius: 50%; background: var(--tx-4); }
 .hub-phase[data-live="true"] { border-color: var(--green-line); background: var(--green-wash); color: var(--green); }

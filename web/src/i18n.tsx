@@ -33,10 +33,10 @@ export function createT<K extends string>(dict: { zh: Record<K, string>; en: Rec
 const zh = {
   'brand.name': 'TRAE on Campus @南通大学',
   'brand.sub': 'AI 编程黑客松',
-  'brand.host': 'DeepLearner 社团 × TRAE',
-  'cat.scene': '场景与人群',
-  'cat.action': '核心动作与冲突',
-  'cat.twist': '限制与脑洞',
+  'brand.host': 'DeepLearner Club × TRAE',
+  'cat.scene': '主题领域',
+  'cat.action': '产品玩法',
+  'cat.twist': '风格与加分',
   'phase.waiting': '即将开始',
   'phase.checkin': '签到中',
   'phase.teaming': '组队中',
@@ -58,15 +58,17 @@ const zh = {
   'nav.universe': '选手宇宙',
   'nav.draw': '抽题',
   'nav.submit': '提交作品',
+  'nav.interpret': '实时同声传译',
+  'nav.interpretShort': '同传',
 } as const;
 type K = keyof typeof zh;
 const en: Record<K, string> = {
   'brand.name': 'TRAE on Campus @南通大学',
   'brand.sub': 'AI Coding Hackathon · Nantong University',
   'brand.host': 'DeepLearner Club × TRAE',
-  'cat.scene': 'Scene & People',
-  'cat.action': 'Core Action & Conflict',
-  'cat.twist': 'Constraint & Twist',
+  'cat.scene': 'Theme & Domain',
+  'cat.action': 'Core Mechanic',
+  'cat.twist': 'Style & Twist',
   'phase.waiting': 'Starting soon',
   'phase.checkin': 'Check-in open',
   'phase.teaming': 'Teaming up',
@@ -88,6 +90,8 @@ const en: Record<K, string> = {
   'nav.universe': 'Universe',
   'nav.draw': 'Draw',
   'nav.submit': 'Submit',
+  'nav.interpret': 'Live Translation',
+  'nav.interpretShort': 'Live',
 };
 export const useT = createT<K>({ zh, en });
 

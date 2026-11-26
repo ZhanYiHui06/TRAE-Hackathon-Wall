@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { DrawEvent, Settings } from './types';
+import type { DrawEvent, InterpretDraft, InterpretLine, InterpretStateEvent, Settings } from './types';
 
 export type SSEHandlers = {
   hello?: (d: { serverTime: number }) => void;
@@ -10,11 +10,18 @@ export type SSEHandlers = {
   submission?: (d: { teamId: string }) => void;
   settings?: (d: Settings) => void;
   reset?: () => void;
+  interpret_line?: (d: InterpretLine) => void;
+  interpret_draft?: (d: { draft: InterpretDraft | null }) => void;
+  interpret_state?: (d: InterpretStateEvent) => void;
+  interpret_clear?: () => void;
   /** fired when the stream comes back after a drop — refetch everything */
   reconnect?: () => void;
 };
 
-const EVENTS = ['hello', 'participants', 'teams', 'draw', 'redraw', 'submission', 'settings', 'reset'] as const;
+const EVENTS = [
+  'hello', 'participants', 'teams', 'draw', 'redraw', 'submission', 'settings', 'reset',
+  'interpret_line', 'interpret_draft', 'interpret_state', 'interpret_clear',
+] as const;
 
 /**
  * One EventSource per page with explicit reconnect + backoff. (Native EventSource retries on
