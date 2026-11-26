@@ -124,14 +124,15 @@
 
 /* ═════════════════════════ STAGE 1: SCREENING STUDIO (LARGE CARDS) ═════════════════════════ */
 .scr-shell {
-  width: 100%; max-width: 1120px; margin: 0 auto;
-  padding: 12px 20px calc(36px + var(--safe-b));
+  width: 100%; max-width: 1380px; margin: 0 auto;
+  padding: 12px 0 calc(36px + var(--safe-b));
   display: flex; flex-direction: column; gap: 18px;
 }
 
 .scr-top {
+  width: 100%; max-width: 1060px; margin: 0 auto;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px;
-  padding-bottom: 14px; border-bottom: 1px solid var(--line);
+  padding: 0 20px 14px; border-bottom: 1px solid var(--line);
 }
 .scr-id { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .scr-stage-pill {
@@ -161,11 +162,62 @@
   background: rgba(255, 255, 255, 0.12); color: var(--tx-1);
 }
 
-.scr-empty { text-align: center; padding: 56px 24px; }
+.scr-empty { text-align: center; padding: 56px 24px; max-width: 1020px; width: calc(100% - 40px); margin: 0 auto; }
 
-/* ---- Single Large-Card Deck ---- */
-.scr-deck { display: flex; flex-direction: column; gap: 16px; }
-.scr-stage { overflow: hidden; border-radius: 20px; }
+/* ---- Horizontal Non-Linear Carousel Deck with Edge Gradient Masks ---- */
+.scr-deck { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+
+.scr-carousel {
+  --scr-w: min(980px, calc(100% - 136px));
+  --scr-gap: 28px;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: 6px 0 18px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.scr-track {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--scr-gap);
+  transform: translate3d(
+    calc(50% - var(--scr-w) / 2 - var(--idx, 0) * (var(--scr-w) + var(--scr-gap))),
+    0,
+    0
+  );
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.scr-slide {
+  flex: 0 0 var(--scr-w);
+  width: var(--scr-w);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  opacity: 0.36;
+  transform: scale(0.945);
+  transform-origin: center center;
+  transition:
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.44s ease;
+  cursor: pointer;
+}
+.scr-slide[data-active="true"] {
+  opacity: 1;
+  transform: scale(1);
+  cursor: default;
+}
+.scr-slide:not([data-active="true"]):hover {
+  opacity: 0.56;
+}
+.scr-slide:not([data-active="true"]) .scr-rate-row {
+  pointer-events: none;
+}
 
 .scr-card {
   display: grid; grid-template-columns: minmax(0, 1fr);
@@ -173,25 +225,28 @@
   background: var(--bg-1);
   border: 1px solid var(--line-2);
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: transform 0.16s cubic-bezier(0.4, 0, 1, 1), opacity 0.16s ease-in, border-color 0.2s;
-  will-change: transform, opacity;
-}
-.scr-card[data-dir="next"] { animation: scrInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.scr-card[data-dir="prev"] { animation: scrInLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes scrInRight {
-  from { opacity: 0; transform: translateX(52px) scale(0.985); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
-}
-@keyframes scrInLeft {
-  from { opacity: 0; transform: translateX(-52px) scale(0.985); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  transition: border-color 0.25s;
 }
 .scr-card[data-score="5"] { border-color: rgba(50, 240, 140, 0.48); }
 .scr-card[data-score="4"] { border-color: rgba(50, 240, 140, 0.28); }
 .scr-card[data-score="3"] { border-color: rgba(255, 255, 255, 0.2); }
 
-.scr-card[data-exit="next"] { animation: none; transform: translateX(-56px) scale(0.98); opacity: 0; }
-.scr-card[data-exit="prev"] { animation: none; transform: translateX(56px) scale(0.98); opacity: 0; }
+@media (max-width: 919px) {
+  .scr-carousel {
+    --scr-w: calc(100% - 48px);
+    --scr-gap: 14px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+  }
+}
+@media (max-width: 640px) {
+  .scr-carousel {
+    --scr-w: calc(100% - 28px);
+    --scr-gap: 10px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 3%, #000 97%, transparent 100%);
+  }
+}
 
 /* Left visual showcase panel: true 16:9 cover (zero cropping) + demo link bar */
 .scr-visual {
@@ -354,11 +409,12 @@
 .scr-hint { text-align: center; font-size: 12px; color: var(--tx-3); margin: 2px 0 0; }
 
 @media (max-width: 640px) {
-  .scr-shell { padding: 10px 14px calc(24px + var(--safe-b)); }
+  .scr-shell { padding: 10px 0 calc(24px + var(--safe-b)); }
+  .scr-top { padding: 0 14px 12px; }
+  .scr-grid-wrap { padding: 0 14px; }
   .scr-rate-row { gap: 7px; }
-  .scr-rbtn { padding: 12px 4px; border-radius: 12px; }
+  .scr-rbtn { height: 50px; padding: 0 4px; border-radius: 12px; }
   .scr-rbtn strong { font-size: 20px; }
-  .scr-rbtn span { font-size: 10.5px; }
   .scr-hint { display: none; }
 }
 
@@ -384,7 +440,10 @@
 .scr-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
 
 /* ---- All-Cards Overview Grid ---- */
-.scr-grid-wrap { display: flex; flex-direction: column; gap: 16px; }
+.scr-grid-wrap {
+  width: 100%; max-width: 1060px; margin: 0 auto; padding: 0 20px;
+  display: flex; flex-direction: column; gap: 16px;
+}
 .scr-grid-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .scr-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .scr-flt {

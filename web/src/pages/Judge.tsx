@@ -210,8 +210,6 @@ function ScreeningView({
   const [filter, setFilter] = useState<FilterKey>('all');
   const [sortByScore, setSortByScore] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
-  const [exiting, setExiting] = useState<'next' | 'prev' | null>(null);
   const [doneBanner, setDoneBanner] = useState(false);
   const advanceTimerRef = useRef<number>(0);
 
@@ -268,11 +266,9 @@ function ScreeningView({
     });
 
     if (autoAdvance) {
-      setSlideDir('next');
-      setExiting('next');
       window.clearTimeout(advanceTimerRef.current);
+      // Brief 160ms beat so the tapped score button highlights before the carousel glides smoothly
       advanceTimerRef.current = window.setTimeout(() => {
-        setExiting(null);
         const curIdx = teams.findIndex((x) => x.teamId === tm.teamId);
         const after = teams.slice(curIdx + 1);
         const before = teams.slice(0, Math.max(0, curIdx));
@@ -289,23 +285,17 @@ function ScreeningView({
         } else {
           setDoneBanner(true);
         }
-      }, 165);
+      }, 160);
     }
   }, [lang, onDataChange, onInvalid, teams, token]);
 
   const step = useCallback((delta: number) => {
     if (!teams.length) return;
-    const dir = delta >= 0 ? 'next' : 'prev';
-    setDoneBanner(false);
-    setSlideDir(dir);
-    setExiting(dir);
     window.clearTimeout(advanceTimerRef.current);
-    advanceTimerRef.current = window.setTimeout(() => {
-      setExiting(null);
-      const curIdx = teams.findIndex((x) => x.teamId === currentId);
-      const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + teams.length) % teams.length;
-      setCurrentId(teams[nextIdx].teamId);
-    }, 145);
+    setDoneBanner(false);
+    const curIdx = teams.findIndex((x) => x.teamId === currentId);
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + teams.length) % teams.length;
+    setCurrentId(teams[nextIdx].teamId);
   }, [currentId, teams]);
 
   // Keyboard shortcuts in single-card deck mode: 1–5 to rate, ← / → to navigate
@@ -431,116 +421,144 @@ function ScreeningView({
             </section>
           ) : current ? (
             <section className="scr-deck">
-              <div className="scr-stage">
-                <article
-                  key={current.teamId}
-                  className="scr-card"
-                  data-score={current.myScreeningScore ?? undefined}
-                  data-dir={slideDir}
-                  data-exit={exiting || undefined}
-                >
-                {/* Left visual column: full 16:9 uncropped cover + clean Demo link bar */}
-                <div className="scr-visual">
-                  <div className="scr-media">
-                    {current.submission?.coverUrl ? (
-                      <img src={current.submission.coverUrl} alt={current.submission.title || current.teamName} />
-                    ) : (
-                      <div className="scr-media-empty">{t('noWork')}</div>
-                    )}
-                    <span className="scr-idx mono">
-                      {String(idx + 1).padStart(2, '0')} / {String(teams.length).padStart(2, '0')}
-                    </span>
-                    {current.myScreeningScore != null && (
-                      <span className="scr-vtag mono" data-s={current.myScreeningScore}>
-                        {t('scoreBadge', { n: current.myScreeningScore })}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="scr-demo-box">
-                    <div className="scr-demo-meta">
-                      <span className="scr-sec-lbl">{t('lblDemo')}</span>
-                      {current.submission?.demoUrl ? (
-                        <span className="scr-demo-url mono">{formatUrl(current.submission.demoUrl)}</span>
-                      ) : (
-                        <span className="scr-demo-none">{t('noDemo')}</span>
-                      )}
-                    </div>
-                    {current.submission?.demoUrl && (
-                      <a
-                        className="btn btn-sm scr-demo-btn"
-                        href={current.submission.demoUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
+              <div className="scr-carousel" style={{ '--idx': Math.max(0, idx) } as React.CSSProperties}>
+                <div className="scr-track">
+                  {teams.map((tm, i) => {
+                    const isActive = i === Math.max(0, idx);
+                    return (
+                      <div
+                        key={tm.teamId}
+                        className="scr-slide"
+                        data-active={isActive || undefined}
+                        aria-hidden={!isActive}
+                        onClick={!isActive ? () => { window.clearTimeout(advanceTimerRef.current); setCurrentId(tm.teamId); } : undefined}
                       >
-                        {t('demo')}
-                        <Icon name="external" size={13} />
-                      </a>
-                    )}
-                  </div>
+                        <article className="scr-card" data-score={tm.myScreeningScore ?? undefined}>
+                          {/* Left visual column: full 16:9 uncropped cover + clean Demo link bar */}
+                          <div className="scr-visual">
+                            <div className="scr-media">
+                              {tm.submission?.coverUrl ? (
+                                <img src={tm.submission.coverUrl} alt={tm.submission.title || tm.teamName} loading={Math.abs(i - Math.max(0, idx)) <= 1 ? 'eager' : 'lazy'} />
+                              ) : (
+                                <div className="scr-media-empty">{t('noWork')}</div>
+                              )}
+                              <span className="scr-idx mono">
+                                {String(i + 1).padStart(2, '0')} / {String(teams.length).padStart(2, '0')}
+                              </span>
+                              {tm.myScreeningScore != null && (
+                                <span className="scr-vtag mono" data-s={tm.myScreeningScore}>
+                                  {t('scoreBadge', { n: tm.myScreeningScore })}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="scr-demo-box">
+                              <div className="scr-demo-meta">
+                                <span className="scr-sec-lbl">{t('lblDemo')}</span>
+                                {tm.submission?.demoUrl ? (
+                                  <span className="scr-demo-url mono">{formatUrl(tm.submission.demoUrl)}</span>
+                                ) : (
+                                  <span className="scr-demo-none">{t('noDemo')}</span>
+                                )}
+                              </div>
+                              {tm.submission?.demoUrl && (
+                                <a
+                                  className="btn btn-sm scr-demo-btn"
+                                  href={tm.submission.demoUrl}
+                                  target="_blank"
+                                  rel="noreferrer noopener"
+                                  tabIndex={isActive ? 0 : -1}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {t('demo')}
+                                  <Icon name="external" size={13} />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Right editorial column: Title → Team & Members → Keywords → Description */}
+                          <div className="scr-info">
+                            <div className="scr-info-body">
+                              <h2 className="scr-title">{tm.submission?.title || tm.teamName}</h2>
+
+                              <dl className="scr-roster">
+                                <div>
+                                  <dt>{t('lblTeam')}</dt>
+                                  <dd>{tm.teamName}</dd>
+                                </div>
+                                <div>
+                                  <dt>{t('lblMembers')}</dt>
+                                  <dd>{tm.members.join('、')}</dd>
+                                </div>
+                              </dl>
+
+                              {tm.keywords && (
+                                <div className="scr-block">
+                                  <span className="scr-sec-lbl">{t('lblKeywords')}</span>
+                                  {renderKeywords(tm)}
+                                </div>
+                              )}
+
+                              <div className="scr-block scr-block-desc">
+                                <span className="scr-sec-lbl">{t('lblDesc')}</span>
+                                <p className="scr-desc">{tm.submission?.description || t('noDesc')}</p>
+                              </div>
+                            </div>
+
+                            <div className="scr-info-foot">
+                              <span className="scr-foot-pos mono">
+                                #{i + 1} / {teams.length}
+                              </span>
+                              <div className="scr-nav">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  tabIndex={isActive ? 0 : -1}
+                                  onClick={(e) => { e.stopPropagation(); step(-1); }}
+                                  disabled={teams.length <= 1}
+                                >
+                                  <Icon name="back" size={14} />{t('prevCard')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  tabIndex={isActive ? 0 : -1}
+                                  onClick={(e) => { e.stopPropagation(); step(1); }}
+                                  disabled={teams.length <= 1}
+                                >
+                                  {t('nextCard')}<Icon name="arrow" size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+
+                        {/* 5 Quick-Rate Score Buttons (1–5) — slides together with its card */}
+                        <div className="scr-rate-row" role="group" aria-label="Quick score 1 to 5">
+                          {SCORES.map((n) => (
+                            <button
+                              type="button"
+                              key={n}
+                              className="scr-rbtn"
+                              data-s={n}
+                              data-on={tm.myScreeningScore === n || undefined}
+                              tabIndex={isActive ? 0 : -1}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isActive) rate(tm, n, true);
+                                else setCurrentId(tm.teamId);
+                              }}
+                              aria-label={t('scoreBadge', { n })}
+                            >
+                              <strong className="mono">{n}</strong>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-
-                {/* Right editorial column: Title → Team & Members → Keywords → Description */}
-                <div className="scr-info">
-                  <div className="scr-info-body">
-                    <h2 className="scr-title">{current.submission?.title || current.teamName}</h2>
-
-                    <dl className="scr-roster">
-                      <div>
-                        <dt>{t('lblTeam')}</dt>
-                        <dd>{current.teamName}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('lblMembers')}</dt>
-                        <dd>{current.members.join('、')}</dd>
-                      </div>
-                    </dl>
-
-                    {current.keywords && (
-                      <div className="scr-block">
-                        <span className="scr-sec-lbl">{t('lblKeywords')}</span>
-                        {renderKeywords(current)}
-                      </div>
-                    )}
-
-                    <div className="scr-block scr-block-desc">
-                      <span className="scr-sec-lbl">{t('lblDesc')}</span>
-                      <p className="scr-desc">{current.submission?.description || t('noDesc')}</p>
-                    </div>
-                  </div>
-
-                  <div className="scr-info-foot">
-                    <span className="scr-foot-pos mono">
-                      #{idx + 1} / {teams.length}
-                    </span>
-                    <div className="scr-nav">
-                      <button type="button" className="btn btn-sm" onClick={() => step(-1)} disabled={teams.length <= 1}>
-                        <Icon name="back" size={14} />{t('prevCard')}
-                      </button>
-                      <button type="button" className="btn btn-sm" onClick={() => step(1)} disabled={teams.length <= 1}>
-                        {t('nextCard')}<Icon name="arrow" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </article>
-              </div>
-
-              {/* 5 Quick-Rate Score Buttons (1–5) */}
-              <div className="scr-rate-row" role="group" aria-label="Quick score 1 to 5">
-                {SCORES.map((n) => (
-                  <button
-                    type="button"
-                    key={n}
-                    className="scr-rbtn"
-                    data-s={n}
-                    data-on={current.myScreeningScore === n || undefined}
-                    onClick={() => rate(current, n, true)}
-                    aria-label={t('scoreBadge', { n })}
-                  >
-                    <strong className="mono">{n}</strong>
-                  </button>
-                ))}
               </div>
 
               <p className="scr-hint mono">{t('screenKeys')}</p>
