@@ -272,6 +272,13 @@
   font-size: 10px;
   letter-spacing: 0.12em;
 }
+.lanyard-serial {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
 .lanyard-barcode {
   width: 78px;
   height: 14px;

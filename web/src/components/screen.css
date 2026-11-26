@@ -61,11 +61,11 @@
 .scr-stat { display: inline-flex; align-items: baseline; gap: 1vh; font-size: 1.9vh; color: var(--tx-2); line-height: 1.1; }
 .scr-stat b {
   display: inline-block;
-  font-family: var(--mono);
+  font-family: var(--font-num);
   font-size: 5.4vh;
   font-weight: 700;
   color: var(--tx-1);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 2.6vh rgba(50, 240, 140, 0.28);
 }

@@ -1,6 +1,14 @@
 /* ───────── Design System: Vercel / Linear × TRAE Green ─────────
    Architectural dark carbon surfaces, 1px hairline borders with top specular edge,
    high-contrast zinc typography, and TRAE electric emerald (#32f08c) as the sole energy accent. */
+@font-face {
+  font-family: "Stack Sans Headline";
+  font-style: normal;
+  font-weight: 200 700;
+  font-display: swap;
+  src: url("/fonts/stack-sans-headline.woff2") format("woff2");
+}
+
 :root {
   --bg-0: #050507;
   --bg-1: #0a0b0e;
@@ -56,6 +64,7 @@
 
   --font: "Inter", "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
     "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-num: "Stack Sans Headline", var(--font);
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --r-xs: 6px;
@@ -105,7 +114,7 @@ img { max-width: 100%; display: block; }
 :focus-visible { outline: 2px solid var(--green-focus); outline-offset: 2px; }
 ::selection { background: rgba(50, 240, 140, 0.28); color: #fff; }
 
-.num { font-variant-numeric: tabular-nums; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--tx-3); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

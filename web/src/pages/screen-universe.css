@@ -1,7 +1,7 @@
 /* ───────── Keynote Live Builder Matrix Wall ───────── */
 .su-kpis { display: flex; align-items: center; gap: 2.2vw; }
 .su-kpi { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25vh; }
-.su-kpi b { font-size: 4.4vh; font-weight: 700; line-height: 1; color: var(--tx-1); letter-spacing: -0.03em; }
+.su-kpi b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 4.4vh; font-weight: 700; line-height: 1; color: var(--tx-1); letter-spacing: -0.02em; }
 .su-kpi span { font-size: 1.25vh; letter-spacing: 0.14em; color: var(--tx-3); }
 .su-kpi[data-hi="true"] b { color: var(--green); text-shadow: 0 0 2.6vh rgba(50, 240, 140, 0.35); }
 

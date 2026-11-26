@@ -1,6 +1,6 @@
 /* ───────── Showcase Cover Flow — Editorial Hierarchy + Depth Blur + Motion Blur ───────── */
-.sc-count { font-size: 2.3vh; color: var(--tx-3); letter-spacing: 0.04em; }
-.sc-count b { font-size: 5.4vh; font-weight: 700; color: var(--tx-1); letter-spacing: -0.03em; text-shadow: 0 0 2.6vh rgba(50, 240, 140, 0.3); }
+.sc-count { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 2.3vh; color: var(--tx-3); letter-spacing: 0.02em; }
+.sc-count b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 5.4vh; font-weight: 700; color: var(--tx-1); letter-spacing: -0.02em; text-shadow: 0 0 2.6vh rgba(50, 240, 140, 0.3); }
 
 .sc-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1.8vh; }
 .sc-empty h1 { font-size: clamp(36px, 8vh, 112px); font-weight: 700; letter-spacing: -0.035em; }
