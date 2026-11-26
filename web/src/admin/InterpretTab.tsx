@@ -45,7 +45,10 @@ export function InterpretTab() {
   const [model, setModel] = useState('qwen3.8-livetranslate-flash-realtime');
   const [sourceLang, setSourceLang] = useState('zh');
   const [targetLang, setTargetLang] = useState('en');
+  const [glossary, setGlossary] = useState('');
+  const [replacements, setReplacements] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingGlossary, setSavingGlossary] = useState(false);
 
   const [capturing, setCapturing] = useState(false);
   const [level, setLevel] = useState(0);
@@ -65,6 +68,8 @@ export function InterpretTab() {
   const uploadingRef = useRef(false);
   const capturingRef = useRef(false);
 
+  const glossaryDirtyRef = useRef(false);
+
   const load = useCallback(() => {
     api.admin.interpret.status().then((data) => {
       setSt(data);
@@ -72,6 +77,10 @@ export function InterpretTab() {
       setModel(data.model);
       setSourceLang(data.sourceLang);
       setTargetLang(data.targetLang);
+      if (!glossaryDirtyRef.current) {
+        setGlossary(data.glossary);
+        setReplacements(data.replacements);
+      }
     }).catch((e) => toast(errText(e, lang), 'error'));
   }, [lang]);
 
@@ -137,6 +146,23 @@ export function InterpretTab() {
       toast(errText(e2, lang), 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveGlossary = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingGlossary(true);
+    try {
+      const next = await api.admin.interpret.saveConfig({ glossary, replacements });
+      glossaryDirtyRef.current = false;
+      setSt(next);
+      setGlossary(next.glossary);
+      setReplacements(next.replacements);
+      toast(lang === 'zh' ? '专有词库已保存并实时生效' : 'Glossary saved & applied live', 'ok');
+    } catch (e2) {
+      toast(errText(e2, lang), 'error');
+    } finally {
+      setSavingGlossary(false);
     }
   };
 
@@ -429,7 +455,60 @@ export function InterpretTab() {
         </section>
       </div>
 
-      {/* ③ Live Preview + Manual Test/Announcement Push */}
+      {/* ③ Custom Glossary & Phonetic Replacement Rules */}
+      <section className="card ad-it-card" style={{ marginTop: 16 }}>
+        <div className="ad-it-head">
+          <div>
+            <h2>{lang === 'zh' ? '专有词库与误识别纠偏（实时热更新）' : 'Custom Glossary & Term Corrections'}</h2>
+            <p className="ad-lead" style={{ margin: '4px 0 0' }}>
+              {lang === 'zh'
+                ? '左栏直传阿里云同传模型词库（corpus.phrases）提升专有名词翻译准确度；右栏在服务端实时修正中英文同音误识别（如 trade → TRAE），保存后即使正在收音也会立刻生效。'
+                : 'Left column configures cloud translation corpus.phrases; right column applies instant server-side term corrections to both source and translation.'}
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={saveGlossary}>
+          <div className="ad-it-glossary-grid">
+            <div className="field">
+              <label htmlFor="it-glossary">
+                {lang === 'zh' ? '云端专有词库（每行一条：原文 => 译文）' : 'Cloud Glossary (source => target)'}
+              </label>
+              <textarea
+                id="it-glossary"
+                className="input mono ad-it-textarea"
+                value={glossary}
+                onChange={(e) => { glossaryDirtyRef.current = true; setGlossary(e.target.value); }}
+                placeholder={'TRAE => TRAE\n南通大学 => Nantong University\nDeepLearner => DeepLearner Club'}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="it-replacements">
+                {lang === 'zh' ? '同音误识别实时纠偏（每行一条：错词 => 正确词）' : 'Phonetic Corrections (wrong => right)'}
+              </label>
+              <textarea
+                id="it-replacements"
+                className="input mono ad-it-textarea"
+                value={replacements}
+                onChange={(e) => { glossaryDirtyRef.current = true; setReplacements(e.target.value); }}
+                placeholder={'trade => TRAE\ntray => TRAE\ntrey => TRAE'}
+              />
+            </div>
+          </div>
+
+          <div className="ad-row" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary" disabled={savingGlossary}>
+              {lang === 'zh' ? '保存词库（立即生效）' : 'Save Glossary'}
+            </button>
+            <span className="hint" style={{ fontSize: 12.5 }}>
+              {lang === 'zh' ? '英文纠偏自动忽略大小写且按整词边界匹配（不会误伤 trademark 等词）' : 'English corrections are case-insensitive and word-boundary safe.'}
+            </span>
+          </div>
+        </form>
+      </section>
+
+      {/* ④ Live Preview + Manual Test/Announcement Push */}
       <section className="card ad-it-card" style={{ marginTop: 16 }}>
         <div className="ad-it-head">
           <div>

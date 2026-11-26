@@ -215,7 +215,10 @@ export default async function adminRoutes(app, { store, bus, auth, config, inter
         ...(typeof b.model === 'string' ? { model: b.model } : {}),
         ...(typeof b.sourceLang === 'string' ? { sourceLang: b.sourceLang } : {}),
         ...(typeof b.targetLang === 'string' ? { targetLang: b.targetLang } : {}),
+        ...(typeof b.glossary === 'string' ? { glossary: b.glossary } : {}),
+        ...(typeof b.replacements === 'string' ? { replacements: b.replacements } : {}),
       });
+      interpret.refreshConfig();
       return interpret.adminStatus();
     });
     r.post('/api/admin/interpret/start', async () => interpret.start());

@@ -639,6 +639,23 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         model: 'qwen3.8-livetranslate-flash-realtime',
         sourceLang: 'zh',
         targetLang: 'en',
+        glossary: [
+          'TRAE => TRAE',
+          'TRAE on Campus => TRAE on Campus',
+          '字节跳动 => ByteDance',
+          '南通大学 => Nantong University',
+          'DeepLearner => DeepLearner Club',
+          '黑客松 => Hackathon',
+          '扣子 => Coze',
+          '豆包 => Doubao',
+        ].join('\n'),
+        replacements: [
+          'trade => TRAE',
+          'tray => TRAE',
+          'trey => TRAE',
+          'trea => TRAE',
+          'trae => TRAE',
+        ].join('\n'),
       };
       if (!r) return base;
       try {
@@ -650,6 +667,8 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
           ...(typeof parsed.model === 'string' && parsed.model ? { model: parsed.model } : {}),
           ...(typeof parsed.sourceLang === 'string' ? { sourceLang: parsed.sourceLang } : {}),
           ...(typeof parsed.targetLang === 'string' ? { targetLang: parsed.targetLang } : {}),
+          ...(typeof parsed.glossary === 'string' ? { glossary: parsed.glossary } : {}),
+          ...(typeof parsed.replacements === 'string' ? { replacements: parsed.replacements } : {}),
         };
       } catch { return base; }
     },
@@ -665,6 +684,8 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       }
       if (typeof patch.sourceLang === 'string' && ['zh', 'en', 'auto'].includes(patch.sourceLang)) next.sourceLang = patch.sourceLang;
       if (typeof patch.targetLang === 'string' && ['en', 'zh'].includes(patch.targetLang)) next.targetLang = patch.targetLang;
+      if (typeof patch.glossary === 'string') next.glossary = patch.glossary.slice(0, 8000);
+      if (typeof patch.replacements === 'string') next.replacements = patch.replacements.slice(0, 8000);
       db.prepare("INSERT INTO settings (key, value) VALUES ('interpret_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(next));
       return next;
     },

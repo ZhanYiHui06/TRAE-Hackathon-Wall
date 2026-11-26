@@ -85,6 +85,8 @@ export type InterpretAdminStatus = InterpretStateEvent & {
   maskedKey: string;
   baseUrl: string;
   model: string;
+  glossary: string;
+  replacements: string;
   lastError: string;
   lineCount: number;
   recentLines: InterpretLine[];

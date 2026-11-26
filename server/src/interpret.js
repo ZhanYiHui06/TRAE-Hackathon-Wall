@@ -41,6 +41,61 @@ function nextEventId() {
   return `evt_${crypto.randomBytes(6).toString('hex')}`;
 }
 
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Parse newline-separated `from => to` (or `->`, `=`, `:`, `：`) term pairs.
+ * When `allowSingle` is true, a line with no separator maps `term => term`.
+ */
+export function parseTermPairs(raw, { allowSingle = false, max = 500 } = {}) {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const m = trimmed.match(/^(.+?)\s*(?:=>|->|[=:：])\s*(.+)$/);
+    if (m) {
+      const from = m[1].trim();
+      const to = m[2].trim();
+      if (from && to) out.push([from, to]);
+    } else if (allowSingle) {
+      out.push([trimmed, trimmed]);
+    }
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function buildGlossaryPhrases(glossaryRaw) {
+  const pairs = parseTermPairs(glossaryRaw, { allowSingle: true, max: 500 });
+  if (!pairs.length) return null;
+  const phrases = {};
+  for (const [k, v] of pairs) phrases[k] = v;
+  return phrases;
+}
+
+export function compileReplacements(raw) {
+  const pairs = parseTermPairs(raw, { allowSingle: false, max: 300 });
+  // Longer patterns first so multi-word rules take precedence over single words
+  pairs.sort((a, b) => b[0].length - a[0].length);
+  return pairs.map(([from, to]) => {
+    // Pure ASCII / Latin terms match case-insensitively on ASCII word boundaries
+    if (/^[A-Za-z0-9][A-Za-z0-9 ._-]*[A-Za-z0-9]$/.test(from) || /^[A-Za-z]{2,}$/.test(from)) {
+      return { re: new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(from)}(?![A-Za-z0-9])`, 'gi'), to };
+    }
+    return { re: new RegExp(escapeRegExp(from), 'g'), to };
+  });
+}
+
+export function applyReplacements(text, rules) {
+  if (!text || !rules?.length) return text;
+  let out = text;
+  for (const { re, to } of rules) out = out.replace(re, to);
+  return out;
+}
+
 /**
  * Live Simultaneous Interpretation Bridge:
  * Idle phone mic (16kHz 16-bit mono PCM chunks via HTTP POST)
@@ -71,6 +126,9 @@ export function createInterpreter({ store, bus, log }) {
   let initTimer = null;
   /** @type {NodeJS.Timeout | null} */
   let readyTimer = null;
+  let replaceRules = compileReplacements(store.getInterpretConfig().replacements);
+
+  const normalizeText = (text) => applyReplacements(String(text || ''), replaceRules);
 
   const emitState = () => {
     const cfg = store.getInterpretConfig();
@@ -90,16 +148,21 @@ export function createInterpreter({ store, bus, log }) {
       bus.emit('interpret_draft', { draft: null });
       return;
     }
+    const formatDraft = (d) => (d ? {
+      ...d,
+      source: normalizeText(d.source),
+      translation: normalizeText(d.translation),
+    } : null);
     const wait = lastDraftEmit + DRAFT_THROTTLE_MS - now;
     if (wait <= 0) {
       if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
       lastDraftEmit = now;
-      bus.emit('interpret_draft', { draft: d });
+      bus.emit('interpret_draft', { draft: formatDraft(d) });
     } else if (!draftTimer) {
       draftTimer = setTimeout(() => {
         draftTimer = null;
         lastDraftEmit = Date.now();
-        bus.emit('interpret_draft', { draft });
+        bus.emit('interpret_draft', { draft: formatDraft(draft) });
       }, wait);
       draftTimer.unref();
     }
@@ -118,8 +181,8 @@ export function createInterpreter({ store, bus, log }) {
   }
 
   function commitLine({ source, translation, createdAt }) {
-    const cleanSrc = String(source || '').trim();
-    const cleanTrans = String(translation || '').trim();
+    const cleanSrc = normalizeText(source).trim();
+    const cleanTrans = normalizeText(translation).trim();
     if (!cleanSrc && !cleanTrans) return null;
     const line = store.addInterpretLine({
       source: cleanSrc,
@@ -182,18 +245,24 @@ export function createInterpreter({ store, bus, log }) {
     try { sock.close(); } catch { /* ignore */ }
   }
 
-  function buildSessionUpdatePayload(cfg, { includeAsrModel = true } = {}) {
+  function buildSessionUpdatePayload(cfg, { includeAsrModel = true, includeCorpus = true } = {}) {
     const asr = {};
     if (includeAsrModel) asr.model = 'qwen3-asr-flash-realtime';
     if (cfg.sourceLang && cfg.sourceLang !== 'auto') asr.language = cfg.sourceLang;
+
+    const translation = {
+      language: cfg.targetLang || 'en',
+    };
+    if (includeCorpus) {
+      const phrases = buildGlossaryPhrases(cfg.glossary);
+      if (phrases) translation.corpus = { phrases };
+    }
 
     const session = {
       output_modalities: ['text'],
       input_audio_format: 'pcm',
       input_audio_transcription: asr,
-      translation: {
-        language: cfg.targetLang || 'en',
-      },
+      translation,
     };
     return {
       event_id: nextEventId(),
@@ -317,7 +386,7 @@ export function createInterpreter({ store, bus, log }) {
       }
 
       if (type === 'conversation.item.input_audio_transcription.completed') {
-        const finalSrc = String(msg.transcript ?? msg.text ?? '').trim();
+        const finalSrc = normalizeText(msg.transcript ?? msg.text ?? '').trim();
         if (!finalSrc) return;
 
         // Handle ordering race: if translation finished just before ASR completed, backfill the committed row
@@ -403,10 +472,11 @@ export function createInterpreter({ store, bus, log }) {
         const text = errObj?.message || '云端同传返回错误';
         log.warn({ code, text, msg }, 'dashscope realtime error');
 
-        // Auto-fallback once if a dedicated gateway rejects `input_audio_transcription.model`
-        if (!retriedWithoutAsrModel && !taskStarted && /transcription|model|invalid/i.test(`${code} ${text}`)) {
+        // Auto-fallback once if a dedicated gateway rejects `corpus` or `input_audio_transcription.model`
+        if (!retriedWithoutAsrModel && !taskStarted && /corpus|phrases|transcription|model|invalid/i.test(`${code} ${text}`)) {
           retriedWithoutAsrModel = true;
-          sendSessionConfig({ includeAsrModel: false });
+          const dropCorpus = /corpus|phrases/i.test(`${code} ${text}`);
+          sendSessionConfig({ includeAsrModel: dropCorpus, includeCorpus: !dropCorpus });
           return;
         }
 
@@ -455,6 +525,7 @@ export function createInterpreter({ store, bus, log }) {
   function start() {
     const cfg = store.getInterpretConfig();
     if (!cfg.apiKey) throw fail(400, 'NO_API_KEY', '请先配置阿里云百炼 DashScope API Key');
+    replaceRules = compileReplacements(cfg.replacements);
     active = true;
     lastAudioAt = Date.now();
     lastError = '';
@@ -508,8 +579,21 @@ export function createInterpreter({ store, bus, log }) {
       sourceLang: cfg.sourceLang,
       targetLang: cfg.targetLang,
       lines: store.listInterpretLines(300),
-      draft,
+      draft: draft ? { ...draft, source: normalizeText(draft.source), translation: normalizeText(draft.translation) } : null,
     };
+  }
+
+  function refreshConfig() {
+    const cfg = store.getInterpretConfig();
+    replaceRules = compileReplacements(cfg.replacements);
+    if (ws && ws.readyState === WebSocket.OPEN && taskStarted) {
+      try {
+        ws.send(JSON.stringify(buildSessionUpdatePayload(cfg, { includeAsrModel: true, includeCorpus: true })));
+      } catch (err) {
+        log.warn({ err: err?.message }, 'dashscope live session.update refresh failed');
+      }
+    }
+    emitState();
   }
 
   function adminStatus() {
@@ -523,12 +607,14 @@ export function createInterpreter({ store, bus, log }) {
       maskedKey: maskApiKey(cfg.apiKey),
       baseUrl: cfg.baseUrl,
       model: cfg.model,
+      glossary: cfg.glossary,
+      replacements: cfg.replacements,
       sourceLang: cfg.sourceLang,
       targetLang: cfg.targetLang,
       lastError,
       lineCount: lines.length,
       recentLines: lines.slice(-6),
-      draft,
+      draft: draft ? { ...draft, source: normalizeText(draft.source), translation: normalizeText(draft.translation) } : null,
     };
   }
 
@@ -539,5 +625,5 @@ export function createInterpreter({ store, bus, log }) {
     closeSocket(true);
   }
 
-  return { start, pushAudio, stop, pushManual, clear, publicState, adminStatus, close };
+  return { start, pushAudio, stop, pushManual, clear, refreshConfig, publicState, adminStatus, close };
 }

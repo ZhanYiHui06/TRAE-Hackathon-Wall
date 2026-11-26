@@ -151,7 +151,7 @@ export const api = {
     reset: (keepJudges: boolean) => req<unknown>('POST', '/api/admin/reset', 'a', { confirm: 'RESET', keepJudges }),
     interpret: {
       status: () => req<InterpretAdminStatus>('GET', '/api/admin/interpret', 'a'),
-      saveConfig: (patch: { apiKey?: string; baseUrl?: string; model?: string; sourceLang?: string; targetLang?: string }) =>
+      saveConfig: (patch: { apiKey?: string; baseUrl?: string; model?: string; sourceLang?: string; targetLang?: string; glossary?: string; replacements?: string }) =>
         req<InterpretAdminStatus>('PATCH', '/api/admin/interpret/config', 'a', patch),
       start: () => req<InterpretAdminStatus>('POST', '/api/admin/interpret/start', 'a', {}),
       stop: () => req<InterpretAdminStatus>('POST', '/api/admin/interpret/stop', 'a', {}),
