@@ -38,11 +38,6 @@ const useL = createT({
     // screening (1-5 quick rating)
     modeDeck: '单卡速刷',
     modeGrid: '全部总览',
-    s1: '下次一定',
-    s2: '略显不足',
-    s3: '中规中矩',
-    s4: '值得推荐',
-    s5: '直通路演',
     scoreBadge: '{n} 分',
     avgMine: '我的均分 {n}',
     fiveCount: '满分 {n}',
@@ -101,11 +96,6 @@ const useL = createT({
     empty: 'No submitted works to review yet.',
     modeDeck: 'Card Deck',
     modeGrid: 'All Cards',
-    s1: 'Next Time',
-    s2: 'Needs Work',
-    s3: 'Solid',
-    s4: 'Strong',
-    s5: 'Fast-Track',
     scoreBadge: '{n} / 5',
     avgMine: 'Avg {n}',
     fiveCount: '5★ × {n}',
@@ -338,7 +328,6 @@ function ScreeningView({
     return list;
   }, [teams, filter, sortByScore]);
 
-  const scoreLabel = (n: number) => t(`s${n}` as 's1' | 's2' | 's3' | 's4' | 's5');
   const formatUrl = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
   const renderKeywords = (tm: JudgeTeam) => {
@@ -535,9 +524,9 @@ function ScreeningView({
                     data-s={n}
                     data-on={current.myScreeningScore === n || undefined}
                     onClick={() => rate(current, n, true)}
+                    aria-label={t('scoreBadge', { n })}
                   >
                     <strong className="mono">{n}</strong>
-                    <span>{scoreLabel(n)}</span>
                   </button>
                 ))}
               </div>
@@ -625,7 +614,7 @@ function ScreeningView({
                           data-s={n}
                           data-on={tm.myScreeningScore === n || undefined}
                           onClick={() => rate(tm, n, false)}
-                          title={scoreLabel(n)}
+                          aria-label={t('scoreBadge', { n })}
                         >
                           {n}
                         </button>
