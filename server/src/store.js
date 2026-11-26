@@ -530,17 +530,26 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       const screenScores = new Map(db.prepare('SELECT team_id, score FROM screening_scores WHERE judge_id = ?').all(judge.id).map((r) => [r.team_id, r.score]));
       const comments = new Map(db.prepare('SELECT team_id, comment FROM judge_comments WHERE judge_id = ?').all(judge.id).map((r) => [r.team_id, r.comment]));
 
+      // Compute screening ranking so finals mode orders teams strictly by screening score
+      const scrRes = computeScreeningResults();
+      const scrByTeam = new Map(scrRes.rows.map((r, i) => [r.teamId, { avg: r.voteCount ? r.avgScore : null, high: r.highCount, votes: r.voteCount, order: i }]));
+
       let pool = teams;
       if (stage === 'screening') {
         pool = teams.filter((t) => subs.has(t.id) || screenScores.has(t.id));
       } else if (finalistSet.size > 0) {
         pool = teams.filter((t) => finalistSet.has(t.id));
+      } else {
+        pool = teams.filter((t) => subs.has(t.id) || mine.has(t.id));
       }
 
-      const finalistOrder = new Map(finalists.map((id, idx) => [id, idx]));
       const ordered = [...pool].sort((a, b) => {
-        if (stage === 'finals' && finalistSet.size > 0) {
-          return (finalistOrder.get(a.id) ?? 999) - (finalistOrder.get(b.id) ?? 999);
+        if (stage === 'finals') {
+          const ra = scrByTeam.get(a.id);
+          const rb = scrByTeam.get(b.id);
+          const oa = ra ? ra.order : 9999;
+          const ob = rb ? rb.order : 9999;
+          if (oa !== ob) return oa - ob;
         }
         const sa = subs.get(a.id); const sb = subs.get(b.id);
         if (!!sa !== !!sb) return sa ? -1 : 1;
@@ -554,7 +563,9 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         teams: ordered.map((t) => ({
           teamId: t.id, teamName: t.name, members: memberNames(t, byTeam.get(t.id)), keywords: drawResult(t, km),
           submission: subView(subs.get(t.id)), myScores: mine.get(t.id) ?? null, comment: comments.get(t.id) ?? '',
-          myScreeningScore: screenScores.get(t.id) ?? null, isFinalist: finalistSet.has(t.id),
+          myScreeningScore: screenScores.get(t.id) ?? null,
+          screeningAvg: scrByTeam.get(t.id)?.avg ?? null,
+          isFinalist: finalistSet.has(t.id),
         })),
       };
     },

@@ -62,6 +62,7 @@ export type JudgeTeam = {
   keywords: DrawResult | null; submission: Submission | null;
   myScores: Record<string, number> | null; comment: string;
   myScreeningScore: number | null;
+  screeningAvg?: number | null;
   isFinalist: boolean;
 };
 export type JudgeMe = {

@@ -4,7 +4,7 @@ import { api } from '../api';
 import { createT, errCode, errText, kwText, useLang } from '../i18n';
 import { useSSE } from '../sse';
 import type { Criterion, JudgeMe, JudgeTeam } from '../types';
-import { Icon, Loading, TopBar, Triad, toast } from '../components/ui';
+import { Icon, Loading, TopBar, toast } from '../components/ui';
 import { Num } from '../components/motion';
 import './judge.css';
 
@@ -67,6 +67,9 @@ const useL = createT({
     catScene: '主题',
     catAction: '玩法',
     catTwist: '风格',
+    finalsListTitle: '项目列表（按初筛评分排序）',
+    scoreBoard: '打分板',
+    scrBadge: '初筛 {n}',
   },
   en: {
     eyebrow: 'Finals Scoring',
@@ -125,6 +128,9 @@ const useL = createT({
     catScene: 'Theme',
     catAction: 'Mechanic',
     catTwist: 'Style',
+    finalsListTitle: 'Projects (by Screening Score)',
+    scoreBoard: 'Scoring Board',
+    scrBadge: 'Scr {n}',
   },
 });
 
@@ -661,7 +667,7 @@ function ScreeningView({
   );
 }
 
-/* ═════════════════════════ STAGE 2: FINALS (WEIGHTED RUBRIC SCORING) ═════════════════════════ */
+/* ═════════════════════════ STAGE 2: FINALS (CLEAN 2-COLUMN WORKSPACE) ═════════════════════════ */
 
 function FinalsView({
   token, data, onDataChange, onInvalid,
@@ -676,22 +682,22 @@ function FinalsView({
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
-  const detailRef = useRef<HTMLElement>(null);
+  const scoreRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
   const teams = data.teams;
   const criteria = data.criteria;
 
-  const autoOpened = useRef(false);
+  // Always keep a valid team selected
   useEffect(() => {
-    if (autoOpened.current || !teams.length) return;
-    autoOpened.current = true;
-    if (!window.matchMedia('(min-width: 1024px)').matches) return;
-    setOpenId((cur) => cur ?? (teams.find((x) => !x.myScores) ?? teams[0]).teamId);
-  }, [teams]);
+    if (!teams.length) { setOpenId(null); return; }
+    if (openId && teams.some((x) => x.teamId === openId)) return;
+    const firstPending = teams.find((x) => !x.myScores);
+    setOpenId((firstPending ?? teams[0]).teamId);
+  }, [teams, openId]);
 
   useEffect(() => {
-    detailRef.current?.scrollTo?.({ top: 0 });
+    scoreRef.current?.scrollTo?.({ top: 0 });
     listRef.current?.querySelector('[data-on="true"]')?.scrollIntoView?.({ block: 'nearest' });
   }, [openId]);
 
@@ -711,7 +717,8 @@ function FinalsView({
     return () => window.removeEventListener('keydown', onKey);
   }, [teams, openId]);
 
-  const open = teams.find((x) => x.teamId === openId) ?? null;
+  const open = teams.find((x) => x.teamId === openId) ?? teams[0] ?? null;
+  const openIdx = open ? teams.findIndex((x) => x.teamId === open.teamId) : -1;
   const doneCount = teams.filter((x) => x.myScores).length;
 
   const draftOf = (tm: JudgeTeam): Draft => drafts[tm.teamId] ?? { scores: { ...(tm.myScores ?? {}) }, comment: tm.comment ?? '', dirty: false };
@@ -739,8 +746,7 @@ function FinalsView({
         const i = teams.findIndex((x) => x.teamId === tm.teamId);
         const rest = [...teams.slice(i + 1), ...teams.slice(0, i)];
         const nx = rest.find((x) => !x.myScores);
-        setOpenId(nx ? nx.teamId : null);
-        window.scrollTo({ top: 0 });
+        if (nx) setOpenId(nx.teamId);
       }
     } catch (e) {
       toast(errText(e, lang), 'error');
@@ -750,128 +756,241 @@ function FinalsView({
     }
   };
 
-  return (
-    <div className="page jg" data-open={!!open}>
-      <TopBar to="#" />
-      <div className="jg-body">
-        <section className="jg-list">
-          <div className="jg-head">
-            <div className="eyebrow">
-              {t('eyebrow')}
-              {data.finalists.length > 0 && ` · ${t('finalistsBadge', { n: teams.length })}`}
-            </div>
-            <h1 className="h-lg">{t('hello', { name: data.judge.name })}</h1>
-            <p className="lead">{t('lead')}</p>
-            <div className="jg-progress">
-              <div className="jg-bar"><i style={{ transform: `scaleX(${teams.length ? doneCount / teams.length : 0})` }} /></div>
-              <span className="num">{t('progress', { done: doneCount, all: teams.length })}</span>
-            </div>
-            <p className="jg-keys"><kbd>↑</kbd><kbd>↓</kbd>{t('keys')}</p>
-            {teams.length > 0 && doneCount === teams.length && <p className="notice" style={{ marginTop: 12 }}>{t('allDone')}</p>}
-          </div>
-          {teams.length === 0 && <p className="card muted">{t('empty')}</p>}
-          <ul className="jg-teams stagger" ref={listRef}>
-            {teams.map((tm) => {
-              const d = drafts[tm.teamId];
-              return (
-                <li key={tm.teamId}>
-                  <button type="button" className="jg-team" data-on={tm.teamId === openId} data-done={!!tm.myScores} onClick={() => { setOpenId(tm.teamId); window.scrollTo({ top: 0 }); }}>
-                    <span className="jg-thumb">{tm.submission?.coverUrl && <img src={tm.submission.coverUrl} alt="" loading="lazy" />}</span>
-                    <span className="jg-team-txt">
-                      <strong>{tm.submission?.title || tm.teamName}</strong>
-                      <span>{tm.teamName} · {tm.members.join(' & ')}</span>
-                    </span>
-                    {d?.dirty ? <span className="chip chip-warm">{t('draft')}</span>
-                      : tm.myScores ? <span className="chip chip-ok num pop"><Icon name="check" size={13} />{weighted(criteria, tm.myScores)}</span>
-                      : <span className="chip">{tm.submission ? t('unscored') : t('noWork')}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+  const renderKeywords = (tm: JudgeTeam) => {
+    if (!tm.keywords) return null;
+    const items = [
+      { k: 'scene', lbl: t('catScene'), val: kwText(tm.keywords.scene, lang) },
+      { k: 'action', lbl: t('catAction'), val: kwText(tm.keywords.action, lang) },
+      { k: 'twist', lbl: t('catTwist'), val: kwText(tm.keywords.twist, lang) },
+    ];
+    return (
+      <ul className="scr-kws" aria-label={t('lblKeywords')}>
+        {items.map((it) => (
+          <li key={it.k}>
+            <span className="scr-kw-k">{it.lbl}</span>
+            <span className="scr-kw-v">{it.val}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
-        <section className="jg-detail" ref={detailRef}>
-          {open ? (
-            <ScoreForm key={open.teamId} team={open} criteria={criteria} draft={draftOf(open)} saving={saving}
-              onBack={() => setOpenId(null)}
-              onScore={(id, v) => patch(open, (cur) => ({ scores: { ...cur.scores, [id]: v } }))}
-              onComment={(v) => patch(open, () => ({ comment: v }))}
-              onSave={(next) => save(open, next)}
-              hasNext={teams.some((x) => !x.myScores && x.teamId !== open.teamId)} />
-          ) : <div className="jg-pick">{t('pick')}</div>}
-        </section>
+  return (
+    <div className="page fn">
+      <TopBar to="#" />
+
+      <div className="fn-shell">
+        {/* Clean compact top bar matching Screening */}
+        <header className="fn-top">
+          <div className="scr-id">
+            <span className="scr-stage-pill mono">{t('eyebrow')}</span>
+            <h1 className="scr-hello">{t('hello', { name: data.judge.name })}</h1>
+          </div>
+
+          <div className="fn-top-r">
+            <div className="fn-prog">
+              <div className="fn-prog-top">
+                <span className="num">{t('progress', { done: doneCount, all: teams.length })}</span>
+                {doneCount === teams.length && teams.length > 0 && <span className="fn-all-ok">{t('allDone')}</span>}
+              </div>
+              <div className="jg-bar"><i style={{ transform: `scaleX(${teams.length ? doneCount / teams.length : 0})` }} /></div>
+            </div>
+            <span className="fn-keys"><kbd>↑</kbd><kbd>↓</kbd>{t('keys')}</span>
+          </div>
+        </header>
+
+        {teams.length === 0 ? (
+          <div className="card scr-empty"><p className="muted">{t('empty')}</p></div>
+        ) : (
+          <div className="fn-grid">
+            {/* LEFT COLUMN: Active Project Info (top) + Screening-ordered Team List (bottom) */}
+            <section className="fn-left">
+              {open && (
+                <article className="fn-work card" key={open.teamId}>
+                  <div className="fn-work-hero">
+                    {open.submission?.coverUrl ? (
+                      <div className="fn-cover">
+                        <img src={open.submission.coverUrl} alt={open.submission.title || open.teamName} />
+                        <span className="fn-cover-idx mono">#{String(openIdx + 1).padStart(2, '0')}</span>
+                      </div>
+                    ) : null}
+
+                    <div className="fn-work-head">
+                      <h2>{open.submission?.title || open.teamName}</h2>
+                      <dl className="fn-roster">
+                        <div><dt>{t('lblTeam')}</dt><dd>{open.teamName}</dd></div>
+                        <div><dt>{t('lblMembers')}</dt><dd>{open.members.join('、')}</dd></div>
+                      </dl>
+                      {open.submission?.demoUrl && (
+                        <a className="btn btn-sm scr-demo-btn fn-demo" href={open.submission.demoUrl} target="_blank" rel="noreferrer noopener">
+                          <Icon name="link" size={14} />{t('demo')}<Icon name="external" size={12} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {open.keywords && (
+                    <div className="fn-work-kws">
+                      {renderKeywords(open)}
+                    </div>
+                  )}
+
+                  {open.submission?.description && (
+                    <p className="fn-desc">{open.submission.description}</p>
+                  )}
+                </article>
+              )}
+
+              <div className="fn-list-box">
+                <div className="fn-list-head">
+                  <span className="scr-sec-lbl">{t('finalsListTitle')}</span>
+                  <span className="mono fn-list-cnt">{teams.length}</span>
+                </div>
+                <ul className="fn-list" ref={listRef}>
+                  {teams.map((tm, i) => {
+                    const d = drafts[tm.teamId];
+                    return (
+                      <li key={tm.teamId}>
+                        <button
+                          type="button"
+                          className="fn-item"
+                          data-on={tm.teamId === open?.teamId}
+                          data-done={!!tm.myScores}
+                          onClick={() => setOpenId(tm.teamId)}
+                        >
+                          <span className="fn-rank mono">{String(i + 1).padStart(2, '0')}</span>
+                          <span className="fn-item-txt">
+                            <strong>{tm.submission?.title || tm.teamName}</strong>
+                            <span>
+                              {tm.teamName} · {tm.members.join('、')}
+                              {typeof tm.screeningAvg === 'number' && (
+                                <em className="fn-scr-avg mono">{t('scrBadge', { n: tm.screeningAvg.toFixed(2) })}</em>
+                              )}
+                            </span>
+                          </span>
+                          {d?.dirty ? (
+                            <span className="chip chip-warm">{t('draft')}</span>
+                          ) : tm.myScores ? (
+                            <span className="chip chip-ok num"><Icon name="check" size={12} />{weighted(criteria, tm.myScores)}</span>
+                          ) : (
+                            <span className="chip">{t('unscored')}</span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
+
+            {/* RIGHT COLUMN: Dedicated Clean Scoring Board */}
+            <section className="fn-right" ref={scoreRef}>
+              {open && (
+                <ScoreBoard
+                  key={open.teamId}
+                  team={open}
+                  criteria={criteria}
+                  draft={draftOf(open)}
+                  saving={saving}
+                  onScore={(id, v) => patch(open, (cur) => ({ scores: { ...cur.scores, [id]: v } }))}
+                  onComment={(v) => patch(open, () => ({ comment: v }))}
+                  onSave={(next) => save(open, next)}
+                  hasNext={teams.some((x) => !x.myScores && x.teamId !== open.teamId)}
+                />
+              )}
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function ScoreForm(props: {
+function ScoreBoard(props: {
   team: JudgeTeam; criteria: Criterion[]; draft: Draft; saving: boolean; hasNext: boolean;
-  onBack: () => void; onScore: (id: string, v: number) => void; onComment: (v: string) => void; onSave: (next: boolean) => void;
+  onScore: (id: string, v: number) => void; onComment: (v: string) => void; onSave: (next: boolean) => void;
 }) {
-  const { team, criteria, draft } = props;
+  const { criteria, draft } = props;
   const t = useL();
   const { lang } = useLang();
   const missing = criteria.filter((c) => typeof draft.scores[c.id] !== 'number').length;
   const total = useMemo(() => weighted(criteria, draft.scores), [criteria, draft.scores]);
-  const sub = team.submission;
 
   return (
-    <div className="jg-form stagger" data-cols={criteria.length <= 18 || undefined}>
-      <button type="button" className="link-btn jg-back" onClick={props.onBack}><Icon name="back" size={16} />{t('back')}</button>
-      <article className="jg-work">
-        {sub?.coverUrl && <img className="jg-cover" src={sub.coverUrl} alt="" />}
-        <h2 className="h-lg">{sub?.title || team.teamName}</h2>
-        <p className="jg-by">{team.teamName} · {team.members.join(' & ')}</p>
-        {sub?.description && <p className="jg-desc">{sub.description}</p>}
-        {!sub && <p className="notice notice-warm">{t('noWork')}</p>}
-        {sub?.demoUrl && <a className="btn btn-sm" href={sub.demoUrl} target="_blank" rel="noreferrer noopener"><Icon name="link" size={15} />{t('demo')}</a>}
-        {team.keywords ? <Triad result={team.keywords} /> : <p className="muted">{t('noTopic')}</p>}
-      </article>
-
-      <h3 className="jg-h">{t('criteria')}</h3>
-      {criteria.map((c) => {
-        const v = draft.scores[c.id];
-        const has = typeof v === 'number';
-        const set = (n: number) => props.onScore(c.id, Math.max(0, Math.min(10, Math.round(n * 2) / 2)));
-        return (
-          <div className="jg-crit" key={c.id} data-set={has}>
-            <div className="jg-crit-head">
-              <div>
-                <strong>{lang === 'zh' ? c.nameZh : c.nameEn}</strong>
-                <span className="jg-weight num">{t('weight', { w: c.weight })}</span>
-              </div>
-              <output className="jg-val num">{has ? v.toFixed(1) : t('notSet')}</output>
-            </div>
-            <p className="jg-crit-desc">{lang === 'zh' ? c.descZh : c.descEn}</p>
-            <div className="jg-ctl">
-              <button type="button" className="jg-step" onClick={() => set((has ? v : 0) - 0.5)} aria-label="-0.5"><Icon name="minus" size={20} /></button>
-              <input type="range" className="jg-range" min={0} max={10} step={0.5} value={has ? v : 0}
-                style={{ '--p': `${(has ? v : 0) * 10}%` } as React.CSSProperties}
-                aria-label={lang === 'zh' ? c.nameZh : c.nameEn}
-                onChange={(e) => set(Number(e.target.value))} onPointerDown={() => { if (!has) set(0); }} />
-              <button type="button" className="jg-step" onClick={() => set((has ? v : 0) + 0.5)} aria-label="+0.5"><Icon name="plus" size={20} /></button>
-            </div>
-            <div className="jg-ticks num" aria-hidden="true">
-              {[0, 2, 4, 6, 8, 10].map((n) => <button type="button" key={n} tabIndex={-1} data-on={has && v === n} onClick={() => set(n)}>{n}</button>)}
-            </div>
-          </div>
-        );
-      })}
-
-      <div className="field" style={{ marginTop: 18 }}>
-        <label htmlFor="jg-comment">{t('comment')}<span className="hint num">{draft.comment.length}/300</span></label>
-        <textarea id="jg-comment" className="textarea" style={{ minHeight: 84 }} maxLength={300} value={draft.comment}
-          placeholder={t('commentPh')} onChange={(e) => props.onComment(e.target.value)} />
+    <div className="fn-board">
+      <div className="fn-board-head">
+        <span className="scr-sec-lbl">{t('scoreBoard')}</span>
+        <span className="fn-board-team">{props.team.submission?.title || props.team.teamName}</span>
       </div>
 
-      <div className="jg-savebar">
+      <div className="fn-crits">
+        {criteria.map((c) => {
+          const v = draft.scores[c.id];
+          const has = typeof v === 'number';
+          const set = (n: number) => props.onScore(c.id, Math.max(0, Math.min(10, Math.round(n * 2) / 2)));
+          return (
+            <div className="fn-crit" key={c.id} data-set={has}>
+              <div className="fn-crit-top">
+                <div className="fn-crit-title">
+                  <strong>{lang === 'zh' ? c.nameZh : c.nameEn}</strong>
+                  <span className="fn-weight mono">{c.weight}%</span>
+                </div>
+                <output className="fn-val mono">{has ? v.toFixed(1) : t('notSet')}</output>
+              </div>
+              {(lang === 'zh' ? c.descZh : c.descEn) && (
+                <p className="fn-crit-desc">{lang === 'zh' ? c.descZh : c.descEn}</p>
+              )}
+              <div className="fn-ctl">
+                <button type="button" className="jg-step fn-step" onClick={() => set((has ? v : 0) - 0.5)} aria-label="-0.5"><Icon name="minus" size={16} /></button>
+                <input
+                  type="range"
+                  className="jg-range fn-range"
+                  min={0} max={10} step={0.5}
+                  value={has ? v : 0}
+                  style={{ '--p': `${(has ? v : 0) * 10}%` } as React.CSSProperties}
+                  aria-label={lang === 'zh' ? c.nameZh : c.nameEn}
+                  onChange={(e) => set(Number(e.target.value))}
+                  onPointerDown={() => { if (!has) set(0); }}
+                />
+                <button type="button" className="jg-step fn-step" onClick={() => set((has ? v : 0) + 0.5)} aria-label="+0.5"><Icon name="plus" size={16} /></button>
+              </div>
+              <div className="fn-ticks mono" aria-hidden="true">
+                {[0, 2, 4, 6, 8, 10].map((n) => (
+                  <button type="button" key={n} tabIndex={-1} data-on={has && v === n} onClick={() => set(n)}>{n}</button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="field fn-comment">
+        <label htmlFor="jg-comment">
+          {t('comment')}
+          <span className="hint num">{draft.comment.length}/300</span>
+        </label>
+        <textarea
+          id="jg-comment"
+          className="textarea"
+          rows={2}
+          maxLength={300}
+          value={draft.comment}
+          placeholder={t('commentPh')}
+          onChange={(e) => props.onComment(e.target.value)}
+        />
+      </div>
+
+      <div className="fn-savebar">
         <div className="jg-total">
           <span>{missing ? t('touchAll', { n: missing }) : t('total')}</span>
           <strong className="num"><Num value={total} digits={1} ms={260} /></strong>
         </div>
-        <button type="button" className="btn btn-primary" disabled={missing > 0 || props.saving} onClick={() => props.onSave(props.hasNext)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={missing > 0 || props.saving}
+          onClick={() => props.onSave(props.hasNext)}
+        >
           {props.saving ? <span className="spinner" /> : props.hasNext ? t('saveNext') : t('save')}
         </button>
       </div>
