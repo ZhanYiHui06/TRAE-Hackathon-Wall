@@ -35,6 +35,7 @@ export default async function adminRoutes(app, { store, bus, auth, config, inter
       teams: store.listTeams(true),
       judges: store.judges(),
       criteria: store.criteria(),
+      finalists: store.getFinalists(),
     }));
 
     r.patch('/api/admin/settings', async (req) => {
@@ -103,6 +104,14 @@ export default async function adminRoutes(app, { store, bus, auth, config, inter
       return { ok: true };
     });
     r.get('/api/admin/results', async () => store.computeResults());
+    r.get('/api/admin/screening', async () => store.computeScreeningResults());
+    r.put('/api/admin/finalists', async (req) => {
+      const ids = Array.isArray(req.body?.teamIds) ? req.body.teamIds.map((x) => String(x)) : null;
+      if (!ids) throw fail(400, 'BAD_REQUEST', 'teamIds 必须是数组');
+      const finalists = store.setFinalists(ids);
+      bus.emit('settings', store.getSettings());
+      return { finalists };
+    });
 
     // ---- participants
     r.patch('/api/admin/participants/:id', async (req) => {
@@ -195,8 +204,18 @@ export default async function adminRoutes(app, { store, bus, auth, config, inter
           rows.push([row.rank, row.teamName, row.title, row.members.join('、'), row.judgeCount, row.avgTotal,
             ...res.criteria.map((c) => row.perCriterion[c.id]), ...res.judges.map((j) => row.perJudge[j.id] ?? '')]);
         }
+      } else if (type === 'screening') {
+        const res = store.computeScreeningResults();
+        const label = (v) => (v === 'pass' ? '直通路演' : v === 'maybe' ? '有待考察' : v === 'reject' ? '下次一定' : '');
+        rows = [['排名', '入围路演', '队名', '作品名', '队员', '直通路演', '有待考察', '下次一定', '综合票分',
+          ...res.judges.map((j) => `评委:${j.name}`)]];
+        for (const row of res.rows) {
+          rows.push([row.rank, row.isFinalist ? '是' : '', row.teamName, row.title, row.members.join('、'),
+            row.passCount, row.maybeCount, row.rejectCount, row.points,
+            ...res.judges.map((j) => label(row.perJudge[j.id]))]);
+        }
       } else {
-        throw fail(400, 'BAD_REQUEST', 'type 必须是 participants、teams 或 results');
+        throw fail(400, 'BAD_REQUEST', 'type 必须是 participants、teams、screening 或 results');
       }
       reply
         .header('Content-Type', 'text/csv; charset=utf-8')

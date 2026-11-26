@@ -1,7 +1,7 @@
 import type {
   AdminJudge, AdminKeyword, AdminOverview, Category, Criterion, DrawEvent, DrawResult,
   InterpretAdminStatus, InterpretLine, InterpretPublicState, Invite, JudgeMe,
-  Keyword, KeywordPool, Me, PublicParticipant, PublicTeam, Results, Settings, ShowcaseItem, State, Submission,
+  Keyword, KeywordPool, Me, PublicParticipant, PublicTeam, Results, ScreeningResults, ScreeningVerdict, Settings, ShowcaseItem, State, Submission,
 } from './types';
 
 export const TOKEN_KEY = 'hk.token';
@@ -113,6 +113,8 @@ export const api = {
 
   judge: {
     me: (token: string) => req<JudgeMe>('GET', '/api/judge/me', { bearer: token }),
+    screen: (token: string, teamId: string, verdict: ScreeningVerdict | null) =>
+      req<{ ok: true; verdict: ScreeningVerdict | null }>('PUT', `/api/judge/screenings/${teamId}`, { bearer: token }, { verdict }),
     score: (token: string, teamId: string, scores: Record<string, number>, comment: string) =>
       req<{ ok: true; total: number }>('PUT', `/api/judge/scores/${teamId}`, { bearer: token }, { scores, comment }),
   },
@@ -136,6 +138,8 @@ export const api = {
     revokeJudge: (id: string, dropScores: boolean) =>
       req<unknown>('POST', `/api/admin/judges/${id}/revoke`, 'a', { dropScores }),
     results: () => req<Results>('GET', '/api/admin/results', 'a'),
+    screening: () => req<ScreeningResults>('GET', '/api/admin/screening', 'a'),
+    setFinalists: (teamIds: string[]) => req<{ finalists: string[] }>('PUT', '/api/admin/finalists', 'a', { teamIds }),
     patchParticipant: (id: string, patch: Partial<Pick<PublicParticipant, 'name' | 'major' | 'className' | 'skills'>>) =>
       req<unknown>('PATCH', `/api/admin/participants/${id}`, 'a', patch),
     deleteParticipant: (id: string) => req<unknown>('DELETE', `/api/admin/participants/${id}`, 'a'),
@@ -169,7 +173,7 @@ export const api = {
       },
     },
     /** CSV needs the Bearer header, so fetch → blob → download. */
-    async exportCsv(type: 'participants' | 'teams' | 'results') {
+    async exportCsv(type: 'participants' | 'teams' | 'screening' | 'results') {
       const res = await fetch(`/api/admin/export.csv?type=${type}`, { headers: authHeader('a') });
       if (!res.ok) throw await parseError(res);
       const blob = await res.blob();

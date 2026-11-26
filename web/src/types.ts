@@ -30,9 +30,13 @@ export type Invite = {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled'; createdAt: number;
 };
 
+export type JudgeStage = 'screening' | 'finals';
+export type ScreeningVerdict = 'pass' | 'maybe' | 'reject';
+
 export type Settings = {
   checkinOpen: boolean; teamingOpen: boolean; drawOpen: boolean;
   submissionOpen: boolean; showcaseOpen: boolean;
+  judgeStage: JudgeStage;
 };
 
 export type Counts = { participants: number; teams: number; drawn: number; submitted: number };
@@ -58,16 +62,39 @@ export type JudgeTeam = {
   teamId: string; teamName: string; members: string[];
   keywords: DrawResult | null; submission: Submission | null;
   myScores: Record<string, number> | null; comment: string;
+  myVerdict: ScreeningVerdict | null;
+  isFinalist: boolean;
 };
-export type JudgeMe = { judge: { id: string; name: string }; criteria: Criterion[]; teams: JudgeTeam[] };
+export type JudgeMe = {
+  judge: { id: string; name: string };
+  stage: JudgeStage;
+  finalists: string[];
+  criteria: Criterion[];
+  teams: JudgeTeam[];
+};
 
-export type AdminJudge = { id: string; name: string; token: string; url: string; revoked: boolean; scoredCount: number; createdAt: number };
+export type AdminJudge = {
+  id: string; name: string; token: string; url: string; revoked: boolean;
+  scoredCount: number; screenedCount: number; createdAt: number;
+};
 export type AdminOverview = {
   settings: Settings; counts: Counts;
   participants: PublicParticipant[]; teams: TeamWithSubmission[];
   judges: AdminJudge[]; criteria: Criterion[];
+  finalists: string[];
 };
 export type AdminKeyword = Keyword & { drawCount: number };
+export type ScreeningRow = {
+  rank: number; teamId: string; teamName: string; title: string; members: string[]; coverUrl: string;
+  passCount: number; maybeCount: number; rejectCount: number; voteCount: number; points: number;
+  isFinalist: boolean;
+  perJudge: Record<string, ScreeningVerdict | null>;
+};
+export type ScreeningResults = {
+  judges: { id: string; name: string }[];
+  finalists: string[];
+  rows: ScreeningRow[];
+};
 export type ResultRow = {
   rank: number; teamId: string; teamName: string; title: string; members: string[];
   judgeCount: number; avgTotal: number;

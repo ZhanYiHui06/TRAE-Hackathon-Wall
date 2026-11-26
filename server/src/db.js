@@ -94,6 +94,15 @@ CREATE TABLE IF NOT EXISTS judge_comments (
   PRIMARY KEY (judge_id, team_id)
 );
 
+CREATE TABLE IF NOT EXISTS screenings (
+  judge_id TEXT NOT NULL,
+  team_id TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('pass','maybe','reject')),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (judge_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS ix_screenings_team ON screenings(team_id);
+
 CREATE TABLE IF NOT EXISTS admin_sessions (
   token TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL,
