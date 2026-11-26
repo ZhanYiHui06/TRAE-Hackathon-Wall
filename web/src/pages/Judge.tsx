@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
-import { createT, errCode, errText, useLang } from '../i18n';
+import { createT, errCode, errText, kwText, useLang } from '../i18n';
 import { useSSE } from '../sse';
 import type { Criterion, JudgeMe, JudgeTeam, ScreeningVerdict } from '../types';
 import { Icon, Loading, TopBar, Triad, toast } from '../components/ui';
@@ -56,6 +56,15 @@ const useL = createT({
     openCard: '大图查看',
     finalistsBadge: '入围路演 · {n} 支队伍',
     noDesc: '该队伍未填写作品简介。',
+    lblTeam: '队伍',
+    lblMembers: '队员',
+    lblKeywords: '关键词',
+    lblDesc: '项目介绍',
+    lblDemo: '演示链接',
+    noDemo: '未提供演示链接',
+    catScene: '主题',
+    catAction: '玩法',
+    catTwist: '风格',
   },
   en: {
     eyebrow: 'Finals Scoring',
@@ -103,6 +112,15 @@ const useL = createT({
     openCard: 'Focus card',
     finalistsBadge: 'Finalists · {n} teams',
     noDesc: 'No project description provided.',
+    lblTeam: 'Team',
+    lblMembers: 'Members',
+    lblKeywords: 'Keywords',
+    lblDesc: 'About',
+    lblDemo: 'Live Demo',
+    noDemo: 'No demo link provided',
+    catScene: 'Theme',
+    catAction: 'Mechanic',
+    catTwist: 'Style',
   },
 });
 
@@ -293,6 +311,27 @@ function ScreeningView({
   const verdictLabel = (v: ScreeningVerdict | null) =>
     v === 'pass' ? t('pass') : v === 'maybe' ? t('maybe') : v === 'reject' ? t('reject') : '';
 
+  const formatUrl = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
+  const renderKeywords = (tm: JudgeTeam) => {
+    if (!tm.keywords) return null;
+    const items = [
+      { k: 'scene', lbl: t('catScene'), val: kwText(tm.keywords.scene, lang) },
+      { k: 'action', lbl: t('catAction'), val: kwText(tm.keywords.action, lang) },
+      { k: 'twist', lbl: t('catTwist'), val: kwText(tm.keywords.twist, lang) },
+    ];
+    return (
+      <ul className="scr-kws" aria-label={t('lblKeywords')}>
+        {items.map((it) => (
+          <li key={it.k}>
+            <span className="scr-kw-k">{it.lbl}</span>
+            <span className="scr-kw-v">{it.val}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
   return (
     <div className="page jg-scr">
       <TopBar to="#" />
@@ -371,51 +410,80 @@ function ScreeningView({
                 data-verdict={current.myVerdict || undefined}
                 data-flash={flash || undefined}
               >
-                <div className="scr-media">
-                  {current.submission?.coverUrl ? (
-                    <img src={current.submission.coverUrl} alt={current.submission.title || current.teamName} />
-                  ) : (
-                    <div className="scr-media-empty">{t('noWork')}</div>
-                  )}
-                  <span className="scr-idx mono">
-                    {String(idx + 1).padStart(2, '0')} / {String(teams.length).padStart(2, '0')}
-                  </span>
-                  {current.myVerdict && (
-                    <span className="scr-vtag" data-v={current.myVerdict}>
-                      {verdictLabel(current.myVerdict)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="scr-info">
-                  <div className="scr-info-body">
-                    <div className="scr-team-line">
-                      <span className="scr-team-name">{current.teamName}</span>
-                      <span className="scr-members">{current.members.join(' · ')}</span>
-                    </div>
-                    <h2 className="scr-title">{current.submission?.title || current.teamName}</h2>
-                    {current.keywords && (
-                      <div className="scr-triad">
-                        <Triad result={current.keywords} />
-                      </div>
+                {/* Left visual column: full 16:9 uncropped cover + clean Demo link bar */}
+                <div className="scr-visual">
+                  <div className="scr-media">
+                    {current.submission?.coverUrl ? (
+                      <img src={current.submission.coverUrl} alt={current.submission.title || current.teamName} />
+                    ) : (
+                      <div className="scr-media-empty">{t('noWork')}</div>
                     )}
-                    <p className="scr-desc">{current.submission?.description || t('noDesc')}</p>
+                    <span className="scr-idx mono">
+                      {String(idx + 1).padStart(2, '0')} / {String(teams.length).padStart(2, '0')}
+                    </span>
+                    {current.myVerdict && (
+                      <span className="scr-vtag" data-v={current.myVerdict}>
+                        {verdictLabel(current.myVerdict)}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="scr-info-foot">
-                    {current.submission?.demoUrl ? (
+                  <div className="scr-demo-box">
+                    <div className="scr-demo-meta">
+                      <span className="scr-sec-lbl">{t('lblDemo')}</span>
+                      {current.submission?.demoUrl ? (
+                        <span className="scr-demo-url mono">{formatUrl(current.submission.demoUrl)}</span>
+                      ) : (
+                        <span className="scr-demo-none">{t('noDemo')}</span>
+                      )}
+                    </div>
+                    {current.submission?.demoUrl && (
                       <a
-                        className="btn scr-demo-btn"
+                        className="btn btn-sm scr-demo-btn"
                         href={current.submission.demoUrl}
                         target="_blank"
                         rel="noreferrer noopener"
                       >
-                        <Icon name="link" size={16} />
                         {t('demo')}
-                        <Icon name="external" size={14} />
+                        <Icon name="external" size={13} />
                       </a>
-                    ) : <span />}
+                    )}
+                  </div>
+                </div>
 
+                {/* Right editorial column: Title → Team & Members → Keywords → Description */}
+                <div className="scr-info">
+                  <div className="scr-info-body">
+                    <h2 className="scr-title">{current.submission?.title || current.teamName}</h2>
+
+                    <dl className="scr-roster">
+                      <div>
+                        <dt>{t('lblTeam')}</dt>
+                        <dd>{current.teamName}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('lblMembers')}</dt>
+                        <dd>{current.members.join('、')}</dd>
+                      </div>
+                    </dl>
+
+                    {current.keywords && (
+                      <div className="scr-block">
+                        <span className="scr-sec-lbl">{t('lblKeywords')}</span>
+                        {renderKeywords(current)}
+                      </div>
+                    )}
+
+                    <div className="scr-block scr-block-desc">
+                      <span className="scr-sec-lbl">{t('lblDesc')}</span>
+                      <p className="scr-desc">{current.submission?.description || t('noDesc')}</p>
+                    </div>
+                  </div>
+
+                  <div className="scr-info-foot">
+                    <span className="scr-foot-pos mono">
+                      #{idx + 1} / {teams.length}
+                    </span>
                     <div className="scr-nav">
                       <button type="button" className="btn btn-sm" onClick={() => step(-1)} disabled={teams.length <= 1}>
                         <Icon name="back" size={14} />{t('prevCard')}
@@ -534,7 +602,7 @@ function ScreeningView({
                       )}
                     </div>
 
-                    {tm.keywords && <div className="scr-gcard-triad"><Triad result={tm.keywords} /></div>}
+                    {tm.keywords && renderKeywords(tm)}
                     {tm.submission?.description && <p className="scr-gcard-desc">{tm.submission.description}</p>}
 
                     <div className="scr-gcard-btns">
