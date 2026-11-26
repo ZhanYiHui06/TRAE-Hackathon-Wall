@@ -175,9 +175,10 @@
 .ad-vchip {
   display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
 }
-.ad-vchip[data-v="pass"] { color: var(--green); background: rgba(50, 240, 140, 0.14); border: 1px solid rgba(50, 240, 140, 0.32); }
-.ad-vchip[data-v="maybe"] { color: #ffb347; background: rgba(255, 179, 71, 0.14); border: 1px solid rgba(255, 179, 71, 0.32); }
-.ad-vchip[data-v="reject"] { color: var(--tx-3); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.ad-vchip[data-s="5"] { color: var(--green); background: rgba(50, 240, 140, 0.16); border: 1px solid rgba(50, 240, 140, 0.36); }
+.ad-vchip[data-s="4"] { color: #7ef7b7; background: rgba(50, 240, 140, 0.09); border: 1px solid rgba(50, 240, 140, 0.24); }
+.ad-vchip[data-s="3"] { color: var(--tx-1); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line-2); }
+.ad-vchip[data-s="2"], .ad-vchip[data-s="1"] { color: var(--tx-3); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
 .ad-cutoff td {
   padding: 6px 12px !important; text-align: center;
   border-top: 2px dashed rgba(50, 240, 140, 0.45) !important;

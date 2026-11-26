@@ -1,7 +1,7 @@
 import type {
   AdminJudge, AdminKeyword, AdminOverview, Category, Criterion, DrawEvent, DrawResult,
   InterpretAdminStatus, InterpretLine, InterpretPublicState, Invite, JudgeMe,
-  Keyword, KeywordPool, Me, PublicParticipant, PublicTeam, Results, ScreeningResults, ScreeningVerdict, Settings, ShowcaseItem, State, Submission,
+  Keyword, KeywordPool, Me, PublicParticipant, PublicTeam, Results, ScreeningResults, Settings, ShowcaseItem, State, Submission,
 } from './types';
 
 export const TOKEN_KEY = 'hk.token';
@@ -113,8 +113,8 @@ export const api = {
 
   judge: {
     me: (token: string) => req<JudgeMe>('GET', '/api/judge/me', { bearer: token }),
-    screen: (token: string, teamId: string, verdict: ScreeningVerdict | null) =>
-      req<{ ok: true; verdict: ScreeningVerdict | null }>('PUT', `/api/judge/screenings/${teamId}`, { bearer: token }, { verdict }),
+    screen: (token: string, teamId: string, score: number | null) =>
+      req<{ ok: true; score: number | null }>('PUT', `/api/judge/screenings/${teamId}`, { bearer: token }, { score }),
     score: (token: string, teamId: string, scores: Record<string, number>, comment: string) =>
       req<{ ok: true; total: number }>('PUT', `/api/judge/scores/${teamId}`, { bearer: token }, { scores, comment }),
   },

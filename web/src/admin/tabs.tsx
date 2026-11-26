@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { catKey, errText, kwText, useLang, useT } from '../i18n';
-import { CATEGORIES, type AdminKeyword, type Category, type Criterion, type PublicParticipant, type Results, type ScreeningResults, type ScreeningVerdict, type TeamWithSubmission } from '../types';
+import { CATEGORIES, type AdminKeyword, type Category, type Criterion, type PublicParticipant, type Results, type ScreeningResults, type TeamWithSubmission } from '../types';
 import { Icon, Sheet, toast } from '../components/ui';
 import type { AdminCtx } from './Admin';
 import { useA } from './copy';
@@ -394,8 +394,7 @@ export function ResultsTab({ ov, run }: AdminCtx) {
   }, [subTab, loadScreening, loadFinals]);
 
   const fmt = (n: number | null | undefined) => (typeof n === 'number' ? n.toFixed(1) : '—');
-  const vLabel = (v: ScreeningVerdict | null | undefined) =>
-    v === 'pass' ? t('passCol') : v === 'maybe' ? t('maybeCol') : v === 'reject' ? t('rejectCol') : '—';
+  const fmt2 = (n: number | null | undefined) => (typeof n === 'number' ? n.toFixed(2) : '—');
 
   const togglePick = (teamId: string) => {
     setPickedDirty(true);
@@ -464,10 +463,10 @@ export function ResultsTab({ ov, run }: AdminCtx) {
                     <th>{t('rank')}</th>
                     <th>{t('teamCol')}</th>
                     <th>{t('work')}</th>
-                    <th className="r">{t('passCol')}</th>
-                    <th className="r">{t('maybeCol')}</th>
-                    <th className="r">{t('rejectCol')}</th>
-                    <th className="r">{t('ptsCol')}</th>
+                    <th className="r">{t('judgeCount')}</th>
+                    <th className="r">{t('scrAvgCol')}</th>
+                    <th className="r">{t('scrSumCol')}</th>
+                    <th className="r">{t('scrFiveCol')}</th>
                     {scr.judges.map((j) => <th key={j.id} className="r">{j.name}</th>)}
                   </tr>
                 </thead>
@@ -495,15 +494,15 @@ export function ResultsTab({ ov, run }: AdminCtx) {
                           <div className="muted">{r.members.join(' · ')}</div>
                         </td>
                         <td>{r.title || <span className="muted">—</span>}</td>
-                        <td className="r num ad-v-pass">{r.passCount}</td>
-                        <td className="r num ad-v-maybe">{r.maybeCount}</td>
-                        <td className="r num muted">{r.rejectCount}</td>
-                        <td className="r num"><strong className="ad-total">{r.points}</strong></td>
+                        <td className="r num">{r.voteCount}</td>
+                        <td className="r num"><strong className="ad-total">{r.voteCount ? fmt2(r.avgScore) : '—'}</strong></td>
+                        <td className="r num">{r.voteCount ? r.totalPoints : '—'}</td>
+                        <td className="r num ad-v-pass">{r.highCount}</td>
                         {scr.judges.map((j) => {
                           const v = r.perJudge[j.id];
                           return (
-                            <td key={j.id} className="r">
-                              {v ? <span className="ad-vchip" data-v={v}>{vLabel(v)}</span> : <span className="muted">—</span>}
+                            <td key={j.id} className="r num">
+                              {typeof v === 'number' ? <span className="ad-vchip mono" data-s={v}>{v} 分</span> : <span className="muted">—</span>}
                             </td>
                           );
                         })}

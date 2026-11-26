@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api } from '../api';
 import { createT, errCode, errText, kwText, useLang } from '../i18n';
 import { useSSE } from '../sse';
-import type { Criterion, JudgeMe, JudgeTeam, ScreeningVerdict } from '../types';
+import type { Criterion, JudgeMe, JudgeTeam } from '../types';
 import { Icon, Loading, TopBar, Triad, toast } from '../components/ui';
 import { Num } from '../components/motion';
 import './judge.css';
@@ -35,22 +35,29 @@ const useL = createT({
     pick: '从左侧选择一支队伍开始评分',
     allDone: '全部评完，辛苦了。',
     empty: '还没有已提交的作品可供评审。',
-    // screening
+    // screening (1-5 quick rating)
     modeDeck: '单卡速刷',
     modeGrid: '全部总览',
-    pass: '直通路演',
-    maybe: '有待考察',
-    reject: '下次一定',
-    passSub: '直接进前十候选',
-    maybeSub: '暂定待复议',
-    rejectSub: '暂不推荐',
+    s1: '下次一定',
+    s2: '略显不足',
+    s3: '中规中矩',
+    s4: '值得推荐',
+    s5: '直通路演',
+    scoreBadge: '{n} 分',
+    avgMine: '我的均分 {n}',
+    fiveCount: '满分 {n}',
     filterAll: '全部',
     filterPending: '待初筛',
+    filterHigh: '4–5 分',
+    filterMid: '3 分',
+    filterLow: '1–2 分',
+    sortDefault: '提交顺序',
+    sortScore: '按打分排序',
     prevCard: '上一支',
     nextCard: '下一支',
-    screenKeys: '快捷键：1 直通路演 · 2 有待考察 · 3 下次一定 · ←/→ 切卡',
+    screenKeys: '快捷键：按数字键 1–5 瞬间打分并切下一支 · ←/→ 切卡',
     screenDoneTitle: '初筛全部完成！',
-    screenDoneSub: '辛苦评委老师，您的选择已实时同步至后台汇总。随时可以进入总览修改任意一支队伍的标记。',
+    screenDoneSub: '辛苦评委老师，您的 1–5 分初筛评分已实时同步至后台汇总平均分。随时可以进入总览核对或微调。',
     viewGrid: '进入总览核对 / 修改',
     reviewAgain: '从第一支再看一遍',
     openCard: '大图查看',
@@ -71,10 +78,10 @@ const useL = createT({
     screenEyebrow: 'Screening · Top 10',
     hello: 'Hello, {name}',
     lead: 'Score each finalist — you can come back and adjust any time. You only see your own scores.',
-    screenLead: 'Review each project card and pick one of three verdicts. Saves instantly and advances.',
+    screenLead: 'Review each project card and tap 1–5. Saves instantly and advances.',
     keys: 'switch teams',
     progress: '{done} of {all} scored',
-    screenProgress: '{done} / {all} screened',
+    screenProgress: '{done} / {all} rated',
     scored: 'Scored', unscored: 'To score', draft: 'Unsaved',
     noWork: 'No submission yet', noTopic: 'No topic yet',
     invalidTitle: 'Invalid link',
@@ -94,19 +101,26 @@ const useL = createT({
     empty: 'No submitted works to review yet.',
     modeDeck: 'Card Deck',
     modeGrid: 'All Cards',
-    pass: 'Fast-Track',
-    maybe: 'Consider',
-    reject: 'Next Time',
-    passSub: 'Top 10 pick',
-    maybeSub: 'Shortlist / maybe',
-    rejectSub: 'Pass for now',
+    s1: 'Next Time',
+    s2: 'Needs Work',
+    s3: 'Solid',
+    s4: 'Strong',
+    s5: 'Fast-Track',
+    scoreBadge: '{n} / 5',
+    avgMine: 'Avg {n}',
+    fiveCount: '5★ × {n}',
     filterAll: 'All',
-    filterPending: 'Unscreened',
+    filterPending: 'Unrated',
+    filterHigh: '4–5 pts',
+    filterMid: '3 pts',
+    filterLow: '1–2 pts',
+    sortDefault: 'Submission order',
+    sortScore: 'Highest first',
     prevCard: 'Prev',
     nextCard: 'Next',
-    screenKeys: 'Shortcuts: 1 Fast-Track · 2 Consider · 3 Next Time · ←/→ Navigate',
-    screenDoneTitle: 'All works screened!',
-    screenDoneSub: 'Thank you! Your votes are synced live to the organizers. You can review or edit any choice in All Cards.',
+    screenKeys: 'Shortcuts: 1–5 to rate & advance · ←/→ Navigate',
+    screenDoneTitle: 'All works rated!',
+    screenDoneSub: 'Thank you! Your 1–5 ratings are synced live to calculate the Top 10 average. Review or adjust anytime in All Cards.',
     viewGrid: 'Review All Cards',
     reviewAgain: 'Browse from #1',
     openCard: 'Focus card',
@@ -186,9 +200,10 @@ export default function Judge() {
   );
 }
 
-/* ═════════════════════════ STAGE 1: SCREENING (LARGE CARD 3-CHOICE) ═════════════════════════ */
+/* ═════════════════════════ STAGE 1: SCREENING (LARGE CARD 1–5 QUICK RATING) ═════════════════════════ */
 
-type FilterKey = 'all' | 'pending' | ScreeningVerdict;
+type FilterKey = 'all' | 'pending' | 'high' | 'mid' | 'low';
+const SCORES = [1, 2, 3, 4, 5] as const;
 
 function ScreeningView({
   token, data, onDataChange, onInvalid,
@@ -203,69 +218,78 @@ function ScreeningView({
   const teams = data.teams;
   const [view, setView] = useState<'deck' | 'grid'>('deck');
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [sortByScore, setSortByScore] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const [flash, setFlash] = useState<ScreeningVerdict | null>(null);
+  const [flash, setFlash] = useState<number | null>(null);
   const [doneBanner, setDoneBanner] = useState(false);
   const advanceTimerRef = useRef<number>(0);
 
-  // Pick first unscreened team on initial load or if current card disappears
+  // Pick first unrated team on initial load or if current card disappears
   useEffect(() => {
     if (!teams.length) { setCurrentId(null); return; }
     if (currentId && teams.some((x) => x.teamId === currentId)) return;
-    const firstPending = teams.find((x) => !x.myVerdict);
+    const firstPending = teams.find((x) => x.myScreeningScore == null);
     setCurrentId((firstPending ?? teams[0]).teamId);
   }, [teams, currentId]);
 
   useEffect(() => () => window.clearTimeout(advanceTimerRef.current), []);
 
-  const counts = useMemo(() => {
-    let pass = 0; let maybe = 0; let reject = 0;
+  const stats = useMemo(() => {
+    const dist = [0, 0, 0, 0, 0, 0]; // index 1..5
+    let done = 0; let sum = 0;
     for (const tm of teams) {
-      if (tm.myVerdict === 'pass') pass++;
-      else if (tm.myVerdict === 'maybe') maybe++;
-      else if (tm.myVerdict === 'reject') reject++;
+      const s = tm.myScreeningScore;
+      if (typeof s === 'number' && s >= 1 && s <= 5) {
+        dist[s]++;
+        done++;
+        sum += s;
+      }
     }
-    const done = pass + maybe + reject;
-    return { pass, maybe, reject, done, pending: teams.length - done };
+    return {
+      dist,
+      done,
+      pending: teams.length - done,
+      high: dist[4] + dist[5],
+      mid: dist[3],
+      low: dist[1] + dist[2],
+      fives: dist[5],
+      avg: done ? (sum / done).toFixed(2) : '—',
+    };
   }, [teams]);
 
   const idx = teams.findIndex((x) => x.teamId === currentId);
   const current = idx >= 0 ? teams[idx] : teams[0] ?? null;
 
-  const choose = useCallback((tm: JudgeTeam, verdict: ScreeningVerdict, autoAdvance: boolean) => {
-    const prev = tm.myVerdict;
-    // Optimistic update
+  const rate = useCallback((tm: JudgeTeam, score: number, autoAdvance: boolean) => {
+    const prev = tm.myScreeningScore;
     onDataChange((cur) => cur && {
       ...cur,
-      teams: cur.teams.map((x) => (x.teamId === tm.teamId ? { ...x, myVerdict: verdict } : x)),
+      teams: cur.teams.map((x) => (x.teamId === tm.teamId ? { ...x, myScreeningScore: score } : x)),
     });
 
-    api.judge.screen(token, tm.teamId, verdict).catch((e) => {
-      // Roll back on failure
+    api.judge.screen(token, tm.teamId, score).catch((e) => {
       onDataChange((cur) => cur && {
         ...cur,
-        teams: cur.teams.map((x) => (x.teamId === tm.teamId ? { ...x, myVerdict: prev } : x)),
+        teams: cur.teams.map((x) => (x.teamId === tm.teamId ? { ...x, myScreeningScore: prev } : x)),
       });
       toast(errText(e, lang), 'error');
       if (errCode(e) === 'INVALID_JUDGE') onInvalid();
     });
 
     if (autoAdvance) {
-      setFlash(verdict);
+      setFlash(score);
       window.clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = window.setTimeout(() => {
         setFlash(null);
         const curIdx = teams.findIndex((x) => x.teamId === tm.teamId);
-        // Prefer next unscreened card after current, then wrap to any unscreened card
         const after = teams.slice(curIdx + 1);
         const before = teams.slice(0, Math.max(0, curIdx));
-        const nextPending = after.find((x) => !x.myVerdict) ?? before.find((x) => !x.myVerdict);
+        const nextPending = after.find((x) => x.myScreeningScore == null) ?? before.find((x) => x.myScreeningScore == null);
         if (nextPending) {
           setCurrentId(nextPending.teamId);
         } else if (curIdx >= 0 && curIdx < teams.length - 1) {
-          // Everything is now screened — if we were on the last unscreened item, show done banner
-          const hadAnyOtherPending = teams.some((x) => x.teamId !== tm.teamId && !x.myVerdict);
-          if (!hadAnyOtherPending && !prev) {
+          const hadOtherPending = teams.some((x) => x.teamId !== tm.teamId && x.myScreeningScore == null);
+          if (!hadOtherPending && prev == null) {
             setDoneBanner(true);
           } else {
             setCurrentId(teams[curIdx + 1].teamId);
@@ -273,7 +297,7 @@ function ScreeningView({
         } else {
           setDoneBanner(true);
         }
-      }, 210);
+      }, 200);
     }
   }, [lang, onDataChange, onInvalid, teams, token]);
 
@@ -285,32 +309,36 @@ function ScreeningView({
     setCurrentId(teams[nextIdx].teamId);
   }, [currentId, teams]);
 
-  // Keyboard shortcuts in single-card deck mode: 1 / 2 / 3 to vote, ← / → to navigate
+  // Keyboard shortcuts in single-card deck mode: 1–5 to rate, ← / → to navigate
   useEffect(() => {
     if (view !== 'deck' || !current || doneBanner) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
       if (el && el.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (e.key === '1') { e.preventDefault(); choose(current, 'pass', true); }
-      else if (e.key === '2') { e.preventDefault(); choose(current, 'maybe', true); }
-      else if (e.key === '3') { e.preventDefault(); choose(current, 'reject', true); }
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+      if (e.key >= '1' && e.key <= '5') {
+        e.preventDefault();
+        rate(current, Number(e.key), true);
+      } else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, current, doneBanner, choose, step]);
+  }, [view, current, doneBanner, rate, step]);
 
   const filteredTeams = useMemo(() => {
-    if (filter === 'all') return teams;
-    if (filter === 'pending') return teams.filter((x) => !x.myVerdict);
-    return teams.filter((x) => x.myVerdict === filter);
-  }, [teams, filter]);
+    let list = teams;
+    if (filter === 'pending') list = teams.filter((x) => x.myScreeningScore == null);
+    else if (filter === 'high') list = teams.filter((x) => (x.myScreeningScore ?? 0) >= 4);
+    else if (filter === 'mid') list = teams.filter((x) => x.myScreeningScore === 3);
+    else if (filter === 'low') list = teams.filter((x) => x.myScreeningScore != null && x.myScreeningScore <= 2);
+    if (sortByScore) {
+      return [...list].sort((a, b) => (b.myScreeningScore ?? -1) - (a.myScreeningScore ?? -1));
+    }
+    return list;
+  }, [teams, filter, sortByScore]);
 
-  const verdictLabel = (v: ScreeningVerdict | null) =>
-    v === 'pass' ? t('pass') : v === 'maybe' ? t('maybe') : v === 'reject' ? t('reject') : '';
-
+  const scoreLabel = (n: number) => t(`s${n}` as 's1' | 's2' | 's3' | 's4' | 's5');
   const formatUrl = (url: string) => url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
   const renderKeywords = (tm: JudgeTeam) => {
@@ -337,7 +365,6 @@ function ScreeningView({
       <TopBar to="#" />
 
       <div className="scr-shell">
-        {/* Compact sticky-feel top control bar */}
         <header className="scr-top">
           <div className="scr-id">
             <span className="scr-stage-pill mono">{t('screenEyebrow')}</span>
@@ -347,14 +374,13 @@ function ScreeningView({
           <div className="scr-meta">
             <div className="scr-prog">
               <div className="scr-prog-top">
-                <span className="num">{t('screenProgress', { done: counts.done, all: teams.length })}</span>
+                <span className="num">{t('screenProgress', { done: stats.done, all: teams.length })}</span>
                 <span className="scr-counts mono">
-                  <em data-v="pass">{t('pass')} {counts.pass}</em>
-                  <em data-v="maybe">{t('maybe')} {counts.maybe}</em>
-                  <em data-v="reject">{t('reject')} {counts.reject}</em>
+                  <em data-s="5">{t('fiveCount', { n: stats.fives })}</em>
+                  <em>{t('avgMine', { n: stats.avg })}</em>
                 </span>
               </div>
-              <div className="jg-bar"><i style={{ transform: `scaleX(${teams.length ? counts.done / teams.length : 0})` }} /></div>
+              <div className="jg-bar"><i style={{ transform: `scaleX(${teams.length ? stats.done / teams.length : 0})` }} /></div>
             </div>
 
             <div className="scr-mode" role="tablist" aria-label="View mode">
@@ -362,7 +388,7 @@ function ScreeningView({
                 type="button"
                 role="tab"
                 aria-selected={view === 'deck'}
-                onClick={() => { setView('deck'); if (counts.pending > 0) setDoneBanner(false); }}
+                onClick={() => { setView('deck'); if (stats.pending > 0) setDoneBanner(false); }}
               >
                 {t('modeDeck')}
               </button>
@@ -388,13 +414,16 @@ function ScreeningView({
               <div className="scr-done-badge"><Icon name="check" size={26} /></div>
               <h2 className="h-lg">{t('screenDoneTitle')}</h2>
               <p className="lead">{t('screenDoneSub')}</p>
-              <div className="scr-done-stats">
-                <div data-v="pass"><b className="num">{counts.pass}</b><span>{t('pass')}</span></div>
-                <div data-v="maybe"><b className="num">{counts.maybe}</b><span>{t('maybe')}</span></div>
-                <div data-v="reject"><b className="num">{counts.reject}</b><span>{t('reject')}</span></div>
+              <div className="scr-done-dist">
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <div key={n} data-s={n}>
+                    <b className="num">{stats.dist[n]}</b>
+                    <span className="mono">{t('scoreBadge', { n })}</span>
+                  </div>
+                ))}
               </div>
               <div className="scr-done-actions">
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => setView('grid')}>
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => { setSortByScore(true); setView('grid'); }}>
                   {t('viewGrid')}
                 </button>
                 <button type="button" className="btn btn-lg" onClick={() => { setDoneBanner(false); setCurrentId(teams[0].teamId); }}>
@@ -407,8 +436,8 @@ function ScreeningView({
               <article
                 key={current.teamId}
                 className="scr-card"
-                data-verdict={current.myVerdict || undefined}
-                data-flash={flash || undefined}
+                data-score={current.myScreeningScore ?? undefined}
+                data-flash={flash != null ? (flash >= 4 ? 'high' : flash === 3 ? 'mid' : 'low') : undefined}
               >
                 {/* Left visual column: full 16:9 uncropped cover + clean Demo link bar */}
                 <div className="scr-visual">
@@ -421,9 +450,9 @@ function ScreeningView({
                     <span className="scr-idx mono">
                       {String(idx + 1).padStart(2, '0')} / {String(teams.length).padStart(2, '0')}
                     </span>
-                    {current.myVerdict && (
-                      <span className="scr-vtag" data-v={current.myVerdict}>
-                        {verdictLabel(current.myVerdict)}
+                    {current.myScreeningScore != null && (
+                      <span className="scr-vtag mono" data-s={current.myScreeningScore}>
+                        {t('scoreBadge', { n: current.myScreeningScore })}
                       </span>
                     )}
                   </div>
@@ -496,52 +525,21 @@ function ScreeningView({
                 </div>
               </article>
 
-              {/* 3 Hero Verdict Buttons */}
-              <div className="scr-actions" role="group" aria-label="Screening verdict">
-                <button
-                  type="button"
-                  className="scr-btn"
-                  data-v="pass"
-                  data-on={current.myVerdict === 'pass' || undefined}
-                  onClick={() => choose(current, 'pass', true)}
-                >
-                  <span className="scr-btn-top">
-                    <span className="scr-btn-dot" />
-                    <strong>{t('pass')}</strong>
-                    <kbd className="mono">1</kbd>
-                  </span>
-                  <span className="scr-btn-sub">{t('passSub')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="scr-btn"
-                  data-v="maybe"
-                  data-on={current.myVerdict === 'maybe' || undefined}
-                  onClick={() => choose(current, 'maybe', true)}
-                >
-                  <span className="scr-btn-top">
-                    <span className="scr-btn-dot" />
-                    <strong>{t('maybe')}</strong>
-                    <kbd className="mono">2</kbd>
-                  </span>
-                  <span className="scr-btn-sub">{t('maybeSub')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="scr-btn"
-                  data-v="reject"
-                  data-on={current.myVerdict === 'reject' || undefined}
-                  onClick={() => choose(current, 'reject', true)}
-                >
-                  <span className="scr-btn-top">
-                    <span className="scr-btn-dot" />
-                    <strong>{t('reject')}</strong>
-                    <kbd className="mono">3</kbd>
-                  </span>
-                  <span className="scr-btn-sub">{t('rejectSub')}</span>
-                </button>
+              {/* 5 Quick-Rate Score Buttons (1–5) */}
+              <div className="scr-rate-row" role="group" aria-label="Quick score 1 to 5">
+                {SCORES.map((n) => (
+                  <button
+                    type="button"
+                    key={n}
+                    className="scr-rbtn"
+                    data-s={n}
+                    data-on={current.myScreeningScore === n || undefined}
+                    onClick={() => rate(current, n, true)}
+                  >
+                    <strong className="mono">{n}</strong>
+                    <span>{scoreLabel(n)}</span>
+                  </button>
+                ))}
               </div>
 
               <p className="scr-hint mono">{t('screenKeys')}</p>
@@ -550,31 +548,40 @@ function ScreeningView({
         ) : (
           /* Overview Large-Card Grid */
           <section className="scr-grid-wrap">
-            <div className="scr-filters" role="tablist">
-              {([
-                ['all', t('filterAll'), teams.length],
-                ['pending', t('filterPending'), counts.pending],
-                ['pass', t('pass'), counts.pass],
-                ['maybe', t('maybe'), counts.maybe],
-                ['reject', t('reject'), counts.reject],
-              ] as [FilterKey, string, number][]).map(([key, label, n]) => (
-                <button
-                  type="button"
-                  key={key}
-                  role="tab"
-                  className="scr-flt"
-                  data-v={key}
-                  aria-selected={filter === key}
-                  onClick={() => setFilter(key)}
-                >
-                  {label} <span className="mono">{n}</span>
-                </button>
-              ))}
+            <div className="scr-grid-bar">
+              <div className="scr-filters" role="tablist">
+                {([
+                  ['all', t('filterAll'), teams.length],
+                  ['pending', t('filterPending'), stats.pending],
+                  ['high', t('filterHigh'), stats.high],
+                  ['mid', t('filterMid'), stats.mid],
+                  ['low', t('filterLow'), stats.low],
+                ] as [FilterKey, string, number][]).map(([key, label, n]) => (
+                  <button
+                    type="button"
+                    key={key}
+                    role="tab"
+                    className="scr-flt"
+                    aria-selected={filter === key}
+                    onClick={() => setFilter(key)}
+                  >
+                    {label} <span className="mono">{n}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setSortByScore((s) => !s)}
+              >
+                {sortByScore ? t('sortScore') : t('sortDefault')}
+              </button>
             </div>
 
             <div className="scr-grid">
               {filteredTeams.map((tm) => (
-                <article className="scr-gcard" key={tm.teamId} data-verdict={tm.myVerdict || undefined}>
+                <article className="scr-gcard" key={tm.teamId} data-score={tm.myScreeningScore ?? undefined}>
                   <button
                     type="button"
                     className="scr-gcard-media"
@@ -586,14 +593,18 @@ function ScreeningView({
                     ) : (
                       <div className="scr-media-empty">{t('noWork')}</div>
                     )}
-                    {tm.myVerdict && <span className="scr-vtag" data-v={tm.myVerdict}>{verdictLabel(tm.myVerdict)}</span>}
+                    {tm.myScreeningScore != null && (
+                      <span className="scr-vtag mono" data-s={tm.myScreeningScore}>
+                        {t('scoreBadge', { n: tm.myScreeningScore })}
+                      </span>
+                    )}
                   </button>
 
                   <div className="scr-gcard-body">
                     <div className="scr-gcard-head">
                       <div>
                         <h3>{tm.submission?.title || tm.teamName}</h3>
-                        <p className="scr-gcard-sub">{tm.teamName} · {tm.members.join(' & ')}</p>
+                        <p className="scr-gcard-sub">{tm.teamName} · {tm.members.join('、')}</p>
                       </div>
                       {tm.submission?.demoUrl && (
                         <a className="btn btn-sm" href={tm.submission.demoUrl} target="_blank" rel="noreferrer noopener">
@@ -605,17 +616,18 @@ function ScreeningView({
                     {tm.keywords && renderKeywords(tm)}
                     {tm.submission?.description && <p className="scr-gcard-desc">{tm.submission.description}</p>}
 
-                    <div className="scr-gcard-btns">
-                      {(['pass', 'maybe', 'reject'] as ScreeningVerdict[]).map((v) => (
+                    <div className="scr-gcard-scores">
+                      {SCORES.map((n) => (
                         <button
                           type="button"
-                          key={v}
-                          className="scr-gbtn"
-                          data-v={v}
-                          data-on={tm.myVerdict === v || undefined}
-                          onClick={() => choose(tm, v, false)}
+                          key={n}
+                          className="scr-gsbtn mono"
+                          data-s={n}
+                          data-on={tm.myScreeningScore === n || undefined}
+                          onClick={() => rate(tm, n, false)}
+                          title={scoreLabel(n)}
                         >
-                          {verdictLabel(v)}
+                          {n}
                         </button>
                       ))}
                     </div>

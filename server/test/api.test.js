@@ -391,7 +391,7 @@ describe('submission + showcase + judging', () => {
     }
   });
 
-  test('screening 3-choice verdicts, ranking points, finalist lock and stage switch', async () => {
+  test('screening 1-5 quick scores, average ranking, finalist lock and stage switch', async () => {
     const admin = await s.adminToken();
     const { a } = await setup();
     const p2 = await pair('丙', '丁', '第二队');
@@ -411,19 +411,20 @@ describe('submission + showcase + judging', () => {
     const [t1, t2] = jm.teams.map((x) => x.teamId);
 
     // Validation
-    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { verdict: 'nope' } })).body.error, 'BAD_VERDICT');
+    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 6 } })).body.error, 'BAD_SCORE');
+    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 0 } })).body.error, 'BAD_SCORE');
+    assert.equal((await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 3.5 } })).body.error, 'BAD_SCORE');
 
-    // j1: t1 pass (+2), t2 maybe (+1); j2: t1 maybe (+1), t2 pass (+2) -> tied at 3 pts, both have 1 pass, 1 maybe
-    // Then j2 changes t2 to reject -> t1 = 3 pts (pass+maybe), t2 = 1 pt (maybe+reject)
-    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { verdict: 'pass' } });
-    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j1.token, body: { verdict: 'maybe' } });
-    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j2.token, body: { verdict: 'maybe' } });
-    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j2.token, body: { verdict: 'reject' } });
+    // j1: t1=5, t2=3; j2: t1=4, t2=2 -> t1 avg 4.5 (total 9, 1 five), t2 avg 2.5 (total 5, 0 fives)
+    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j1.token, body: { score: 5 } });
+    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j1.token, body: { score: 3 } });
+    await s.api('PUT', `/api/judge/screenings/${t1}`, { token: j2.token, body: { score: 4 } });
+    await s.api('PUT', `/api/judge/screenings/${t2}`, { token: j2.token, body: { score: 2 } });
 
     const scr = (await s.api('GET', '/api/admin/screening', { token: admin })).body;
-    assert.deepEqual(scr.rows.map((r) => [r.teamId, r.points, r.passCount, r.maybeCount, r.rejectCount]), [
-      [t1, 3, 1, 1, 0],
-      [t2, 1, 0, 1, 1],
+    assert.deepEqual(scr.rows.map((r) => [r.teamId, r.avgScore, r.totalPoints, r.highCount, r.voteCount]), [
+      [t1, 4.5, 9, 1, 2],
+      [t2, 2.5, 5, 0, 2],
     ]);
 
     // Lock only t1 as finalist and switch to finals mode

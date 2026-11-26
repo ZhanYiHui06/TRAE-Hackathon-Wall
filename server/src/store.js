@@ -107,7 +107,7 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     db.prepare('DELETE FROM submissions WHERE team_id = ?').run(teamId);
     db.prepare('DELETE FROM scores WHERE team_id = ?').run(teamId);
     db.prepare('DELETE FROM judge_comments WHERE team_id = ?').run(teamId);
-    db.prepare('DELETE FROM screenings WHERE team_id = ?').run(teamId);
+    db.prepare('DELETE FROM screening_scores WHERE team_id = ?').run(teamId);
     db.prepare('DELETE FROM teams WHERE id = ?').run(teamId);
     return sub?.cover_url || null;
   }
@@ -220,10 +220,10 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     const { teams, byTeam, subs } = loadTeams();
     const finalists = getFinalists();
     const finalistSet = new Set(finalists);
-    const voteMap = new Map(); // `${judge}|${team}` -> verdict
+    const voteMap = new Map(); // `${judge}|${team}` -> score (1..5)
     const votedTeams = new Set();
-    for (const s of db.prepare('SELECT s.* FROM screenings s JOIN judges j ON j.id = s.judge_id AND j.revoked = 0').all()) {
-      voteMap.set(`${s.judge_id}|${s.team_id}`, s.verdict);
+    for (const s of db.prepare('SELECT s.* FROM screening_scores s JOIN judges j ON j.id = s.judge_id AND j.revoked = 0').all()) {
+      voteMap.set(`${s.judge_id}|${s.team_id}`, s.score);
       votedTeams.add(s.team_id);
     }
     const rows = [];
@@ -231,15 +231,17 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       const sub = subs.get(t.id);
       if (!sub && !votedTeams.has(t.id) && !finalistSet.has(t.id)) continue;
       const perJudge = {};
-      let passCount = 0; let maybeCount = 0; let rejectCount = 0;
+      let voteCount = 0; let totalPoints = 0; let highCount = 0;
       for (const j of judges) {
         const v = voteMap.get(`${j.id}|${t.id}`) ?? null;
         perJudge[j.id] = v;
-        if (v === 'pass') passCount++;
-        else if (v === 'maybe') maybeCount++;
-        else if (v === 'reject') rejectCount++;
+        if (typeof v === 'number') {
+          voteCount++;
+          totalPoints += v;
+          if (v === 5) highCount++;
+        }
       }
-      const points = passCount * 2 + maybeCount;
+      const avgScore = voteCount ? round2(totalPoints / voteCount) : 0;
       rows.push({
         rank: 0,
         teamId: t.id,
@@ -247,24 +249,22 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         title: sub?.title ?? '',
         members: memberNames(t, byTeam.get(t.id)),
         coverUrl: sub?.cover_url ?? '',
-        passCount,
-        maybeCount,
-        rejectCount,
-        voteCount: passCount + maybeCount + rejectCount,
-        points,
+        voteCount,
+        totalPoints,
+        avgScore,
+        highCount,
         isFinalist: finalistSet.has(t.id),
         perJudge,
       });
     }
     rows.sort((a, b) =>
-      b.points - a.points
-      || b.passCount - a.passCount
-      || b.maybeCount - a.maybeCount
-      || a.rejectCount - b.rejectCount
+      b.avgScore - a.avgScore
+      || b.highCount - a.highCount
+      || b.voteCount - a.voteCount
       || a.teamName.localeCompare(b.teamName, 'zh'));
     rows.forEach((r, i) => {
       const prev = rows[i - 1];
-      r.rank = prev && prev.points === r.points && prev.passCount === r.passCount && prev.maybeCount === r.maybeCount
+      r.rank = prev && prev.avgScore === r.avgScore && prev.highCount === r.highCount
         ? prev.rank : i + 1;
     });
     return { judges, finalists, rows };
@@ -527,12 +527,12 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         if (!mine.has(s.team_id)) mine.set(s.team_id, {});
         mine.get(s.team_id)[s.criterion_id] = s.score;
       }
-      const verdicts = new Map(db.prepare('SELECT team_id, verdict FROM screenings WHERE judge_id = ?').all(judge.id).map((r) => [r.team_id, r.verdict]));
+      const screenScores = new Map(db.prepare('SELECT team_id, score FROM screening_scores WHERE judge_id = ?').all(judge.id).map((r) => [r.team_id, r.score]));
       const comments = new Map(db.prepare('SELECT team_id, comment FROM judge_comments WHERE judge_id = ?').all(judge.id).map((r) => [r.team_id, r.comment]));
 
       let pool = teams;
       if (stage === 'screening') {
-        pool = teams.filter((t) => subs.has(t.id) || verdicts.has(t.id));
+        pool = teams.filter((t) => subs.has(t.id) || screenScores.has(t.id));
       } else if (finalistSet.size > 0) {
         pool = teams.filter((t) => finalistSet.has(t.id));
       }
@@ -554,20 +554,20 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         teams: ordered.map((t) => ({
           teamId: t.id, teamName: t.name, members: memberNames(t, byTeam.get(t.id)), keywords: drawResult(t, km),
           submission: subView(subs.get(t.id)), myScores: mine.get(t.id) ?? null, comment: comments.get(t.id) ?? '',
-          myVerdict: verdicts.get(t.id) ?? null, isFinalist: finalistSet.has(t.id),
+          myScreeningScore: screenScores.get(t.id) ?? null, isFinalist: finalistSet.has(t.id),
         })),
       };
     },
-    saveScreening(judgeId, teamId, verdict) {
+    saveScreening(judgeId, teamId, score) {
       if (!st.tById.get(teamId)) throw fail(404, 'NOT_FOUND', '队伍不存在');
-      if (verdict === null) {
-        db.prepare('DELETE FROM screenings WHERE judge_id = ? AND team_id = ?').run(judgeId, teamId);
+      if (score === null) {
+        db.prepare('DELETE FROM screening_scores WHERE judge_id = ? AND team_id = ?').run(judgeId, teamId);
       } else {
-        db.prepare(`INSERT INTO screenings (judge_id, team_id, verdict, updated_at) VALUES (?,?,?,?)
-          ON CONFLICT(judge_id, team_id) DO UPDATE SET verdict = excluded.verdict, updated_at = excluded.updated_at`)
-          .run(judgeId, teamId, verdict, Date.now());
+        db.prepare(`INSERT INTO screening_scores (judge_id, team_id, score, updated_at) VALUES (?,?,?,?)
+          ON CONFLICT(judge_id, team_id) DO UPDATE SET score = excluded.score, updated_at = excluded.updated_at`)
+          .run(judgeId, teamId, score, Date.now());
       }
-      return { ok: true, verdict };
+      return { ok: true, score };
     },
     saveScores(judgeId, teamId, scores, comment) {
       if (!st.tById.get(teamId)) throw fail(404, 'NOT_FOUND', '队伍不存在');
@@ -598,7 +598,7 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     judges() {
       return db.prepare(`SELECT j.*,
         (SELECT COUNT(DISTINCT team_id) FROM scores s WHERE s.judge_id = j.id) AS scored,
-        (SELECT COUNT(*) FROM screenings sc WHERE sc.judge_id = j.id) AS screened
+        (SELECT COUNT(*) FROM screening_scores sc WHERE sc.judge_id = j.id) AS screened
         FROM judges j ORDER BY created_at, id`).all()
         .map((j) => ({
           id: j.id, name: j.name, token: j.token, url: `${publicBaseUrl}/judge/${j.token}`,
@@ -617,7 +617,7 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
         if (dropScores) {
           db.prepare('DELETE FROM scores WHERE judge_id = ?').run(id);
           db.prepare('DELETE FROM judge_comments WHERE judge_id = ?').run(id);
-          db.prepare('DELETE FROM screenings WHERE judge_id = ?').run(id);
+          db.prepare('DELETE FROM screening_scores WHERE judge_id = ?').run(id);
         }
       })();
     },
@@ -741,7 +741,7 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     },
     reset(keepJudges) {
       tx(() => {
-        for (const tbl of ['participants', 'teams', 'invites', 'submissions', 'scores', 'judge_comments', 'screenings']) db.prepare(`DELETE FROM ${tbl}`).run();
+        for (const tbl of ['participants', 'teams', 'invites', 'submissions', 'scores', 'judge_comments', 'screening_scores']) db.prepare(`DELETE FROM ${tbl}`).run();
         db.prepare("DELETE FROM settings WHERE key = 'finalists'").run();
         if (!keepJudges) db.prepare('DELETE FROM judges').run();
         settings = { ...DEFAULT_SETTINGS };

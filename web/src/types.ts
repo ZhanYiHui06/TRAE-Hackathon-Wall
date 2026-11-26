@@ -31,7 +31,6 @@ export type Invite = {
 };
 
 export type JudgeStage = 'screening' | 'finals';
-export type ScreeningVerdict = 'pass' | 'maybe' | 'reject';
 
 export type Settings = {
   checkinOpen: boolean; teamingOpen: boolean; drawOpen: boolean;
@@ -62,7 +61,7 @@ export type JudgeTeam = {
   teamId: string; teamName: string; members: string[];
   keywords: DrawResult | null; submission: Submission | null;
   myScores: Record<string, number> | null; comment: string;
-  myVerdict: ScreeningVerdict | null;
+  myScreeningScore: number | null;
   isFinalist: boolean;
 };
 export type JudgeMe = {
@@ -86,9 +85,9 @@ export type AdminOverview = {
 export type AdminKeyword = Keyword & { drawCount: number };
 export type ScreeningRow = {
   rank: number; teamId: string; teamName: string; title: string; members: string[]; coverUrl: string;
-  passCount: number; maybeCount: number; rejectCount: number; voteCount: number; points: number;
+  voteCount: number; totalPoints: number; avgScore: number; highCount: number;
   isFinalist: boolean;
-  perJudge: Record<string, ScreeningVerdict | null>;
+  perJudge: Record<string, number | null>;
 };
 export type ScreeningResults = {
   judges: { id: string; name: string }[];

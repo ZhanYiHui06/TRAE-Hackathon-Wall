@@ -206,13 +206,12 @@ export default async function adminRoutes(app, { store, bus, auth, config, inter
         }
       } else if (type === 'screening') {
         const res = store.computeScreeningResults();
-        const label = (v) => (v === 'pass' ? '直通路演' : v === 'maybe' ? '有待考察' : v === 'reject' ? '下次一定' : '');
-        rows = [['排名', '入围路演', '队名', '作品名', '队员', '直通路演', '有待考察', '下次一定', '综合票分',
+        rows = [['排名', '入围路演', '队名', '作品名', '队员', '有效评委数', '平均分(1-5)', '总分', '满分(5分)数',
           ...res.judges.map((j) => `评委:${j.name}`)]];
         for (const row of res.rows) {
           rows.push([row.rank, row.isFinalist ? '是' : '', row.teamName, row.title, row.members.join('、'),
-            row.passCount, row.maybeCount, row.rejectCount, row.points,
-            ...res.judges.map((j) => label(row.perJudge[j.id]))]);
+            row.voteCount, row.voteCount ? row.avgScore : '', row.totalPoints, row.highCount,
+            ...res.judges.map((j) => row.perJudge[j.id] ?? '')]);
         }
       } else {
         throw fail(400, 'BAD_REQUEST', 'type 必须是 participants、teams、screening 或 results');
