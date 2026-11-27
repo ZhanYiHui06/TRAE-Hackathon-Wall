@@ -15,7 +15,6 @@ const Submit = lazy(() => import('./pages/Submit'));
 const Interpret = lazy(() => import('./pages/Interpret'));
 const Judge = lazy(() => import('./pages/Judge'));
 const ScreenUniverse = lazy(() => import('./pages/ScreenUniverse'));
-const ScreenDraw = lazy(() => import('./pages/ScreenDraw'));
 const ScreenShowcase = lazy(() => import('./pages/ScreenShowcase'));
 const Admin = lazy(() => import('./admin/Admin'));
 
@@ -53,7 +52,6 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/interpret" element={<Interpret />} />
               <Route path="/judge/:token" element={<Judge />} />
               <Route path="/screen/universe" element={<ScreenUniverse />} />
-              <Route path="/screen/draw" element={<ScreenDraw />} />
               <Route path="/screen/showcase" element={<ScreenShowcase />} />
               <Route path="/admin/*" element={<Admin />} />
               <Route path="*" element={<Home />} />

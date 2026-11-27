@@ -197,16 +197,6 @@ function OverviewTab({ ov, run }: AdminCtx) {
       </section>
 
       <section className="ad-sec">
-        <h2>{t('screens')}</h2>
-        <p className="ad-lead">{t('screensLead')}</p>
-        <div className="ad-row">
-          <a className="btn" href="/screen/universe" target="_blank" rel="noreferrer">{t('scrUniverse')} ↗</a>
-          <a className="btn" href="/screen/draw" target="_blank" rel="noreferrer">{t('scrDraw')} ↗</a>
-          <a className="btn" href="/screen/showcase" target="_blank" rel="noreferrer">{t('scrShowcase')} ↗</a>
-        </div>
-      </section>
-
-      <section className="ad-sec">
         <h2>{t('exports')}</h2>
         <div className="ad-row">
           <button type="button" className="btn" onClick={() => exportCsv('participants')}>{t('exParticipants')}</button>
