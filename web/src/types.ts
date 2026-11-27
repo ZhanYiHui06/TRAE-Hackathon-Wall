@@ -30,9 +30,12 @@ export type Invite = {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled'; createdAt: number;
 };
 
+export type ScreenMode = 'checkin' | 'build';
+
 export type Settings = {
   checkinOpen: boolean; teamingOpen: boolean; drawOpen: boolean;
   submissionOpen: boolean; showcaseOpen: boolean;
+  screenMode: ScreenMode;
 };
 
 export type Counts = { participants: number; teams: number; drawn: number; submitted: number };

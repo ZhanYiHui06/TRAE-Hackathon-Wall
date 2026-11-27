@@ -31,7 +31,7 @@ describe('public + checkin', () => {
   test('state, keywords, default criteria and settings', async () => {
     const st = await s.api('GET', '/api/state');
     assert.equal(st.status, 200);
-    assert.deepEqual(st.body.settings, { checkinOpen: true, teamingOpen: true, drawOpen: false, submissionOpen: false, showcaseOpen: false });
+    assert.deepEqual(st.body.settings, { checkinOpen: true, teamingOpen: true, drawOpen: false, submissionOpen: false, showcaseOpen: false, screenMode: 'checkin' });
     assert.deepEqual(st.body.counts, { participants: 0, teams: 0, drawn: 0, submitted: 0 });
     const kw = await s.api('GET', '/api/keywords');
     assert.equal(kw.body.scene.length, 3);

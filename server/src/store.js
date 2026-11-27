@@ -6,6 +6,7 @@ export const CATEGORIES = /** @type {const} */ (['scene', 'action', 'twist']);
 export const TEAM_MAX = 2;
 export const DEFAULT_SETTINGS = Object.freeze({
   checkinOpen: true, teamingOpen: true, drawOpen: false, submissionOpen: false, showcaseOpen: false,
+  screenMode: 'checkin',
 });
 
 /**
@@ -206,7 +207,13 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     // ---- settings
     getSettings: () => ({ ...settings }),
     updateSettings(patch) {
-      for (const k of Object.keys(DEFAULT_SETTINGS)) if (typeof patch?.[k] === 'boolean') settings[k] = patch[k];
+      for (const k of Object.keys(DEFAULT_SETTINGS)) {
+        if (k === 'screenMode') {
+          if (patch?.screenMode === 'checkin' || patch?.screenMode === 'build') settings.screenMode = patch.screenMode;
+        } else if (typeof patch?.[k] === 'boolean') {
+          settings[k] = patch[k];
+        }
+      }
       saveSettings();
       return { ...settings };
     },

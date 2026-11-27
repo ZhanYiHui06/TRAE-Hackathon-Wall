@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { createT } from '../i18n';
 import { throttle, useSSE } from '../sse';
-import type { PublicParticipant, PublicTeam } from '../types';
+import type { PublicParticipant, PublicTeam, ScreenMode } from '../types';
 import { ScreenFrame } from '../components/screen';
 import { ArrivalOverlay } from '../universe/ArrivalOverlay';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
@@ -15,39 +15,29 @@ const useL = createT({
     checked: 'BUILDERS',
     teams: 'TEAMS',
     drawn: 'DRAWN',
-    arrived: 'CHECK-IN // 新选手报到',
     hint: '扫码签到，你的身份卡片将实时点亮在现场大屏',
     solo: '待组队',
     modeWall: '矩阵墙',
     modeGlobe: '地球',
-    cdShow: '显示倒计时',
-    cdHide: '隐藏倒计时',
-    cdLabel: '闪电开发倒计时',
-    cdDeadline: '截止 28 日 14:30',
+    checkinPre: '打开',
+    checkinPost: '，完成签到',
+    cdLabel: '距离闪电开发结束还有',
     cdDone: '闪电开发已截止 · 请提交作品',
-    cdH: '时',
-    cdM: '分',
-    cdS: '秒',
-    shortcut: 'V 切换视图 · C 倒计时 · F 全屏',
+    shortcut: 'V 切换视图 · F 全屏',
   },
   en: {
     checked: 'BUILDERS',
     teams: 'TEAMS',
     drawn: 'DRAWN',
-    arrived: 'CHECK-IN // NEW BUILDER',
     hint: 'Scan to check in — your builder tile lights up live here',
     solo: 'Available',
     modeWall: 'Matrix',
     modeGlobe: 'Globe',
-    cdShow: 'Show Timer',
-    cdHide: 'Hide Timer',
-    cdLabel: 'LIGHTNING BUILD',
-    cdDeadline: 'DUE 28TH 14:30',
+    checkinPre: 'Visit',
+    checkinPost: 'to check in',
+    cdLabel: 'LIGHTNING BUILD ENDS IN',
     cdDone: 'TIME IS UP · SUBMIT YOUR BUILD',
-    cdH: 'HRS',
-    cdM: 'MIN',
-    cdS: 'SEC',
-    shortcut: 'V switch view · C timer · F fullscreen',
+    shortcut: 'V switch view · F fullscreen',
   },
 });
 
@@ -73,10 +63,7 @@ export default function ScreenUniverse() {
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
   const [mode, setMode] = useState<'wall' | 'globe'>('globe');
-  const [showCountdown, setShowCountdown] = useState<boolean>(() => {
-    const q = new URLSearchParams(window.location.search).get('countdown');
-    return q !== '0' && q !== 'false';
-  });
+  const [screenMode, setScreenMode] = useState<ScreenMode>('checkin');
   const deadlineMs = useMemo(resolveDeadlineMs, []);
   const [remainSec, setRemainSec] = useState<number>(() => Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
   const [arrivals, setArrivals] = useState<PublicParticipant[]>([]);
@@ -85,6 +72,11 @@ export default function ScreenUniverse() {
   const engineRef = useRef<UniverseEngine | null>(null);
 
   const load = useCallback(() => {
+    api.state().then((st) => {
+      if (st?.settings?.screenMode === 'build' || st?.settings?.screenMode === 'checkin') {
+        setScreenMode(st.settings.screenMode);
+      }
+    }).catch(() => {});
     api.participants().then((list) => {
       if (known.current) {
         const added = list.filter((p) => !known.current!.has(p.id));
@@ -103,23 +95,32 @@ export default function ScreenUniverse() {
   }, []);
   const soon = useMemo(() => throttle(load, 1000), [load]);
   useEffect(load, [load]);
-  useSSE({ participants: soon, teams: soon, draw: soon, redraw: soon, reset: () => { known.current = null; load(); }, reconnect: load });
+  useSSE({
+    participants: soon,
+    teams: soon,
+    draw: soon,
+    redraw: soon,
+    settings: (s) => {
+      if (s?.screenMode === 'build' || s?.screenMode === 'checkin') setScreenMode(s.screenMode);
+    },
+    reset: () => { known.current = null; load(); },
+    reconnect: load,
+  });
 
-  // Tick countdown cleanly every 250ms so seconds flip right on the boundary
+  // Tick countdown cleanly every 250ms while in Lightning Build stage
   useEffect(() => {
-    if (!showCountdown) return;
+    if (screenMode !== 'build') return;
     const tick = () => setRemainSec(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [showCountdown, deadlineMs]);
+  }, [screenMode, deadlineMs]);
 
-  // V toggles Globe/Matrix; C toggles Lightning Build countdown
+  // V toggles Globe/Matrix
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'v' || e.key === 'V') setMode((m) => (m === 'wall' ? 'globe' : 'wall'));
-      if (e.key === 'c' || e.key === 'C') setShowCountdown((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -129,6 +130,7 @@ export default function ScreenUniverse() {
   const mins = Math.floor((remainSec % 3600) / 60);
   const secs = remainSec % 60;
   const cdState = remainSec === 0 ? 'done' : remainSec <= 300 ? 'urgent' : remainSec <= 1800 ? 'warn' : 'live';
+  const siteHost = window.location.host;
 
   const now = arrivals[0];
   const list = people ?? [];
@@ -163,45 +165,31 @@ export default function ScreenUniverse() {
 
       {mode === 'globe' ? (
         <>
-          <UniverseCanvas people={people} teams={teams} mode="screen" engineRef={engineRef} />
-          {showCountdown && (
-            <section className="su-cd" data-state={cdState} aria-live="off">
-              <div className="su-cd-head">
-                <i className="su-cd-dot" />
-                <span>{t('cdLabel')}</span>
-                <span className="su-cd-sep">·</span>
-                <span className="su-cd-due mono">{t('cdDeadline')}</span>
-              </div>
+          <UniverseCanvas
+            people={people}
+            teams={teams}
+            mode="screen"
+            horizonShift={screenMode === 'build' ? 0.13 : 0}
+            engineRef={engineRef}
+          />
 
-              {remainSec > 0 ? (
-                <div className="su-cd-clock">
-                  <div className="su-cd-unit">
-                    <b>{pad2(hours)}</b>
-                    <span>{t('cdH')}</span>
-                  </div>
-                  <em className="su-cd-colon" aria-hidden="true">:</em>
-                  <div className="su-cd-unit">
-                    <b>{pad2(mins)}</b>
-                    <span>{t('cdM')}</span>
-                  </div>
-                  <em className="su-cd-colon" aria-hidden="true">:</em>
-                  <div className="su-cd-unit">
-                    <b>{pad2(secs)}</b>
-                    <span>{t('cdS')}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="su-cd-done-box">
-                  <div className="su-cd-clock">
-                    <div className="su-cd-unit"><b>00</b></div>
-                    <em className="su-cd-colon" aria-hidden="true">:</em>
-                    <div className="su-cd-unit"><b>00</b></div>
-                    <em className="su-cd-colon" aria-hidden="true">:</em>
-                    <div className="su-cd-unit"><b>00</b></div>
-                  </div>
-                  <p className="su-cd-done-msg">{t('cdDone')}</p>
-                </div>
-              )}
+          {screenMode === 'checkin' ? (
+            <div className="su-hero-checkin" key="checkin">
+              <span>{t('checkinPre')}</span>
+              <strong className="su-hero-url">{siteHost}</strong>
+              <span>{t('checkinPost')}</span>
+            </div>
+          ) : (
+            <section className="su-cd" data-state={cdState} key="build" aria-live="off">
+              <div className="su-cd-label">{t('cdLabel')}</div>
+              <div className="su-cd-clock">
+                <span>{pad2(hours)}</span>
+                <em className="su-cd-colon" aria-hidden="true">:</em>
+                <span>{pad2(mins)}</span>
+                <em className="su-cd-colon" aria-hidden="true">:</em>
+                <span>{pad2(secs)}</span>
+              </div>
+              {remainSec === 0 && <p className="su-cd-done-msg">{t('cdDone')}</p>}
             </section>
           )}
         </>
@@ -251,11 +239,6 @@ export default function ScreenUniverse() {
         <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'globe' : 'wall'))}>
           {mode === 'wall' ? t('modeGlobe') : t('modeWall')}
         </button>
-        {mode === 'globe' && (
-          <button type="button" className="su-mode-btn mono" onClick={() => setShowCountdown((v) => !v)}>
-            {showCountdown ? t('cdHide') : t('cdShow')}
-          </button>
-        )}
         <span className="mono">{t('shortcut')}</span>
       </div>
     </ScreenFrame>

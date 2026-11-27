@@ -293,6 +293,8 @@ export class UniverseEngine {
   private order: Node[] = [];
   private pairs: Pair[] = [];
   private meId: string | null = null;
+  private horizonShift = 0;
+  private tgtHorizonShift = 0;
   private selected: string | null = null;
   private matches: Set<string> | null = null;
   private hiddenId: string | null = null;
@@ -557,6 +559,13 @@ export class UniverseEngine {
     this.dirty = true;
   }
 
+  setHorizonShift(ratio: number) {
+    const next = clamp(ratio, -0.1, 0.25);
+    if (this.tgtHorizonShift === next) return;
+    this.tgtHorizonShift = next;
+    this.dirty = true;
+  }
+
   fit() {
     this.tgtZoom = 1;
     this.focusDir = null;
@@ -814,6 +823,15 @@ export class UniverseEngine {
       moving = true;
     }
 
+    // Smooth vertical horizon shift (e.g. glide Earth down during Lightning Build countdown)
+    const dh = this.tgtHorizonShift - this.horizonShift;
+    if (Math.abs(dh) > 1e-4) {
+      this.horizonShift += dh * (this.reduced ? 1 : 1 - Math.exp(-dt * 5.5));
+      moving = true;
+    } else if (this.horizonShift !== this.tgtHorizonShift) {
+      this.horizonShift = this.tgtHorizonShift;
+    }
+
     // Search dim transitions
     const kd = this.reduced ? 1 : Math.min(1, dt * 8);
     for (const n of this.order) {
@@ -835,7 +853,8 @@ export class UniverseEngine {
     const compact = !screen && W < 720;
 
     // Horizon geometry: sweeping curved Earth occupying the middle-lower viewport (~68% height)
-    const horizonTopY = H * (screen ? 0.30 : compact ? 0.35 : 0.32);
+    const baseHorizon = screen ? 0.30 : compact ? 0.35 : 0.32;
+    const horizonTopY = H * (baseHorizon + this.horizonShift);
     const planetR = Math.max(W * 0.74, Math.min(H * 1.00, W * 1.18)) * this.zoom;
     const cx0 = W * 0.5;
     const cy0 = horizonTopY + planetR;

@@ -11,6 +11,7 @@ type Props = {
   selected?: string | null;
   matches?: Set<string> | null;
   meLabel?: string;
+  horizonShift?: number;
   onSelect?: (id: string | null) => void;
   onArrive?: (p: PublicParticipant) => void;
   engineRef?: MutableRefObject<UniverseEngine | null>;
@@ -42,6 +43,7 @@ export function UniverseCanvas(props: Props) {
   }, [props.people, props.teams, props.meId, props.mode, props.meLabel]);
   useEffect(() => { engine.current?.setSelected(props.selected ?? null); }, [props.selected, props.mode, props.meLabel]);
   useEffect(() => { engine.current?.setMatches(props.matches ?? null); }, [props.matches, props.mode, props.meLabel]);
+  useEffect(() => { engine.current?.setHorizonShift(props.horizonShift ?? 0); }, [props.horizonShift, props.mode, props.meLabel]);
 
   return (
     <div className="uni-stage" data-mode={props.mode}>

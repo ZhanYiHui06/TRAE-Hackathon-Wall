@@ -127,6 +127,7 @@ function OverviewTab({ ov, run }: AdminCtx) {
   const c = ov.counts;
   const exportCsv = (type: 'participants' | 'teams' | 'results') =>
     api.admin.exportCsv(type).catch((e) => toast(errText(e, lang), 'error'));
+  const screenMode = ov.settings.screenMode === 'build' ? 'build' : 'checkin';
   return (
     <>
       <div className="ad-stats stagger">
@@ -134,6 +135,37 @@ function OverviewTab({ ov, run }: AdminCtx) {
           <div className="ad-stat" key={k}><b className="num"><Num value={v} /></b><span>{t(k)}</span></div>
         ))}
       </div>
+
+      <section className="ad-sec">
+        <h2>{t('screenModeTitle')}</h2>
+        <p className="ad-lead">{t('screenModeLead')}</p>
+        <div className="ad-stage-grid">
+          <button
+            type="button"
+            className="ad-stage-card"
+            data-on={screenMode === 'checkin'}
+            onClick={() => screenMode !== 'checkin' && run(() => api.admin.settings({ screenMode: 'checkin' }), t('saved'))}
+          >
+            <div className="ad-stage-head">
+              <strong>{t('screenModeCheckin')}</strong>
+              {screenMode === 'checkin' && <span className="chip chip-ok">{t('active')}</span>}
+            </div>
+            <p>{t('screenModeCheckinD')}</p>
+          </button>
+          <button
+            type="button"
+            className="ad-stage-card"
+            data-on={screenMode === 'build'}
+            onClick={() => screenMode !== 'build' && run(() => api.admin.settings({ screenMode: 'build' }), t('saved'))}
+          >
+            <div className="ad-stage-head">
+              <strong>{t('screenModeBuild')}</strong>
+              {screenMode === 'build' && <span className="chip chip-ok">{t('active')}</span>}
+            </div>
+            <p>{t('screenModeBuildD')}</p>
+          </button>
+        </div>
+      </section>
 
       <section className="ad-sec">
         <h2>{t('phases')}</h2>

@@ -139,7 +139,24 @@
 @media (max-width: 720px) { .ad-it-glossary-grid { grid-template-columns: 1fr; } }
 .ad-it-textarea { min-height: 148px; resize: vertical; line-height: 1.55; font-size: 13px; padding: 10px 12px; }
 
-/* ---- Top 6 prize cutoff row in Results ---- */
+/* ---- Big-screen stage selector & Top 6 prize cutoff ---- */
+.ad-stage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .ad-stage-grid { grid-template-columns: 1fr; } }
+.ad-stage-card {
+  text-align: left; padding: 16px 18px; border-radius: var(--r-lg);
+  border: 1px solid var(--line); background: var(--bg-1);
+  display: flex; flex-direction: column; gap: 6px;
+  transition: border-color var(--d-2), background var(--d-2);
+}
+.ad-stage-card:hover { border-color: var(--line-2); background: var(--bg-2); }
+.ad-stage-card[data-on="true"] {
+  border-color: var(--green);
+  background: linear-gradient(155deg, rgba(50, 240, 140, 0.14), rgba(10, 12, 16, 0.92));
+}
+.ad-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ad-stage-head strong { font-size: 15.5px; color: var(--tx-1); }
+.ad-stage-card p { margin: 0; font-size: 13px; color: var(--tx-3); line-height: 1.5; }
+
 .ad-cutoff td {
   padding: 6px 12px !important; text-align: center;
   border-top: 2px dashed rgba(50, 240, 140, 0.45) !important;
