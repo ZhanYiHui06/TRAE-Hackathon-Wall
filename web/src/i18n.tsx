@@ -119,6 +119,7 @@ const ERR: Record<string, [zh: string, en: string]> = {
   CHECKIN_CLOSED: ['签到还没开放，或已经结束', 'Check-in is not open right now'],
   NOT_FOUND: ['没有找到对应的记录', 'Nothing found'],
   ALREADY_IN_TEAM: ['你已经在一支队伍里了', 'You are already in a team'],
+  DUPLICATE_TEAM_NAME: ['这个队名已经被其他队伍使用了，请换一个', 'That team name is already taken — please choose another'],
   TEAM_LOCKED: ['队伍抽题后已锁定，如需调整请联系工作人员', 'The team is locked after drawing — ask staff for help'],
   TEAM_FULL: ['队伍已满（最多 2 人）', 'The team is full (2 people max)'],
   TARGET_IN_TEAM: ['对方已经有队友了', 'They already have a teammate'],

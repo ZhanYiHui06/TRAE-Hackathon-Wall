@@ -305,6 +305,9 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       return tx(() => {
         const p = st.pById.get(pid);
         if (p.team_id) throw fail(409, 'ALREADY_IN_TEAM', '你已经在一支队伍中了');
+        if (db.prepare('SELECT 1 FROM teams WHERE LOWER(name) = LOWER(?)').get(name)) {
+          throw fail(409, 'DUPLICATE_TEAM_NAME', '这个队名已经被其他队伍使用了，请换一个');
+        }
         const t = { id: newId(), name, captain_id: pid, created_at: Date.now() };
         db.prepare('INSERT INTO teams (id, name, captain_id, created_at) VALUES (@id,@name,@captain_id,@created_at)').run(t);
         st.setTeam.run(t.id, pid);
@@ -321,11 +324,16 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       return t;
     },
     renameTeam(teamId, name, { force = false } = {}) {
-      const t = st.tById.get(teamId);
-      if (!t) throw fail(404, 'NOT_FOUND', '队伍不存在');
-      if (!force && t.drawn_at) throw fail(409, 'TEAM_LOCKED', '抽题后不能修改队名');
-      db.prepare('UPDATE teams SET name = ? WHERE id = ?').run(name, teamId);
-      return getTeamView(teamId);
+      return tx(() => {
+        const t = st.tById.get(teamId);
+        if (!t) throw fail(404, 'NOT_FOUND', '队伍不存在');
+        if (!force && t.drawn_at) throw fail(409, 'TEAM_LOCKED', '抽题后不能修改队名');
+        if (db.prepare('SELECT 1 FROM teams WHERE LOWER(name) = LOWER(?) AND id != ?').get(name, teamId)) {
+          throw fail(409, 'DUPLICATE_TEAM_NAME', '这个队名已经被其他队伍使用了，请换一个');
+        }
+        db.prepare('UPDATE teams SET name = ? WHERE id = ?').run(name, teamId);
+        return getTeamView(teamId);
+      })();
     },
     leave(pid, { force = false } = {}) {
       const r = tx(() => removeFromTeam(pid, { force }))();
@@ -604,7 +612,12 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
       return tx(() => {
         const t = st.tById.get(id);
         if (!t) throw fail(404, 'NOT_FOUND', '队伍不存在');
-        if (name) db.prepare('UPDATE teams SET name = ? WHERE id = ?').run(name, id);
+        if (name) {
+          if (db.prepare('SELECT 1 FROM teams WHERE LOWER(name) = LOWER(?) AND id != ?').get(name, id)) {
+            throw fail(409, 'DUPLICATE_TEAM_NAME', '这个队名已经被其他队伍使用了，请换一个');
+          }
+          db.prepare('UPDATE teams SET name = ? WHERE id = ?').run(name, id);
+        }
         if (captainId && captainId !== t.captain_id) {
           if (st.pById.get(captainId)?.team_id !== id) throw fail(400, 'BAD_REQUEST', '新队长必须是本队成员');
           db.prepare('UPDATE teams SET captain_id = ? WHERE id = ?').run(captainId, id);

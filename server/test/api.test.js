@@ -109,6 +109,36 @@ describe('teams + invites', () => {
     assert.equal((await s.api('POST', '/api/teams/mine/leave', { token: a.token })).body.error, 'TEAMING_CLOSED');
   });
 
+  test('team names must be unique (case-insensitive) on create, rename, and admin update', async () => {
+    const a = await s.checkin('队长甲');
+    const b = await s.checkin('队长乙');
+    const tA = await team(a, 'Trae Builders');
+    const dup1 = await s.api('POST', '/api/teams', { token: b.token, body: { name: 'Trae Builders' } });
+    assert.equal(dup1.status, 409);
+    assert.equal(dup1.body.error, 'DUPLICATE_TEAM_NAME');
+    const dup2 = await s.api('POST', '/api/teams', { token: b.token, body: { name: 'trae builders' } });
+    assert.equal(dup2.status, 409);
+    assert.equal(dup2.body.error, 'DUPLICATE_TEAM_NAME');
+
+    const tB = await team(b, '星火队');
+    const renDup = await s.api('PATCH', '/api/teams/mine', { token: b.token, body: { name: 'TRAE BUILDERS' } });
+    assert.equal(renDup.status, 409);
+    assert.equal(renDup.body.error, 'DUPLICATE_TEAM_NAME');
+
+    // Renaming own team (same name / casing change) is allowed
+    const selfRen = await s.api('PATCH', '/api/teams/mine', { token: a.token, body: { name: 'TRAE Builders' } });
+    assert.equal(selfRen.status, 200);
+    assert.equal(selfRen.body.name, 'TRAE Builders');
+
+    // Admin rename cannot clash with another team
+    const admin = await s.adminToken();
+    const admDup = await s.api('PATCH', `/api/admin/teams/${tB.id}`, { token: admin, body: { name: 'trae builders' } });
+    assert.equal(admDup.status, 409);
+    assert.equal(admDup.body.error, 'DUPLICATE_TEAM_NAME');
+    const admOk = await s.api('PATCH', `/api/admin/teams/${tA.id}`, { token: admin, body: { name: '星火新队' } });
+    assert.equal(admOk.status, 200);
+  });
+
   test('invite needs team, duplicate invite returns same, accept, team full', async () => {
     const a = await s.checkin(); const b = await s.checkin(); const c = await s.checkin();
     assert.equal((await invite(a, b)).body.error, 'NEED_TEAM');
