@@ -146,3 +146,114 @@
   font-size: 1.25vh;
 }
 .su-mode span { font-size: 1.2vh; color: var(--tx-3); }
+
+/* ───────── Lightning Build Countdown above the 3D Earth Horizon ───────── */
+.su-cd {
+  position: absolute;
+  top: 4.8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9vh;
+  padding: 1.4vh 3.2vw 1.6vh;
+  border-radius: 2vh;
+  background: radial-gradient(85% 120% at 50% 0%, rgba(10, 14, 18, 0.72), rgba(5, 6, 9, 0.42));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 2vh 5vh rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.su-cd-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75vh;
+  font-size: 1.45vh;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--tx-2);
+}
+.su-cd-dot {
+  width: 0.75vh;
+  height: 0.75vh;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 1.2vh var(--green);
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+.su-cd-sep { opacity: 0.4; }
+.su-cd-due { color: var(--green); font-size: 1.35vh; letter-spacing: 0.08em; }
+
+.su-cd-clock {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.6vw;
+  line-height: 1;
+}
+.su-cd-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4vh;
+}
+.su-cd-unit b {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(44px, 10.2vh, 132px);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: -0.025em;
+  color: var(--tx-1);
+  text-shadow: 0 0 3.6vh rgba(50, 240, 140, 0.24), 0 0.5vh 2vh rgba(0, 0, 0, 0.7);
+}
+.su-cd-unit span {
+  font-size: 1.2vh;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--tx-3);
+}
+.su-cd-colon {
+  font-style: normal;
+  font-family: var(--font-num);
+  font-size: clamp(36px, 8.6vh, 112px);
+  font-weight: 500;
+  line-height: 0.9;
+  color: rgba(255, 255, 255, 0.34);
+  margin-top: 0.2vh;
+}
+
+/* Urgency tiers: <=30min amber, <=5min red pulse, 00:00:00 emerald done */
+.su-cd[data-state="warn"] { border-color: rgba(245, 158, 11, 0.32); }
+.su-cd[data-state="warn"] .su-cd-dot { background: var(--amber); box-shadow: 0 0 1.2vh var(--amber); }
+.su-cd[data-state="warn"] .su-cd-due { color: var(--amber); }
+.su-cd[data-state="warn"] .su-cd-unit b { color: #fde68a; text-shadow: 0 0 3.6vh rgba(245, 158, 11, 0.38); }
+
+.su-cd[data-state="urgent"] { border-color: rgba(248, 113, 113, 0.42); }
+.su-cd[data-state="urgent"] .su-cd-dot { background: var(--danger); box-shadow: 0 0 1.4vh var(--danger); }
+.su-cd[data-state="urgent"] .su-cd-due { color: var(--danger); }
+.su-cd[data-state="urgent"] .su-cd-unit b {
+  color: #fca5a5;
+  text-shadow: 0 0 4vh rgba(248, 113, 113, 0.48);
+  animation: su-cd-pulse 1s ease-in-out infinite;
+}
+@keyframes su-cd-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.78; }
+}
+
+.su-cd[data-state="done"] { border-color: var(--green-line); }
+.su-cd[data-state="done"] .su-cd-unit b { color: var(--green); text-shadow: 0 0 4vh rgba(50, 240, 140, 0.42); }
+.su-cd-done-box { display: flex; flex-direction: column; align-items: center; gap: 0.8vh; }
+.su-cd-done-msg {
+  margin: 0;
+  font-size: 1.75vh;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  color: var(--green);
+}

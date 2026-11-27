@@ -20,7 +20,15 @@ const useL = createT({
     solo: '待组队',
     modeWall: '矩阵墙',
     modeGlobe: '地球',
-    shortcut: '按 V 切换视图 · F 全屏',
+    cdShow: '显示倒计时',
+    cdHide: '隐藏倒计时',
+    cdLabel: '闪电开发倒计时',
+    cdDeadline: '截止 28 日 14:30',
+    cdDone: '闪电开发已截止 · 请提交作品',
+    cdH: '时',
+    cdM: '分',
+    cdS: '秒',
+    shortcut: 'V 切换视图 · C 倒计时 · F 全屏',
   },
   en: {
     checked: 'BUILDERS',
@@ -31,15 +39,46 @@ const useL = createT({
     solo: 'Available',
     modeWall: 'Matrix',
     modeGlobe: 'Globe',
-    shortcut: 'V switch view · F fullscreen',
+    cdShow: 'Show Timer',
+    cdHide: 'Hide Timer',
+    cdLabel: 'LIGHTNING BUILD',
+    cdDeadline: 'DUE 28TH 14:30',
+    cdDone: 'TIME IS UP · SUBMIT YOUR BUILD',
+    cdH: 'HRS',
+    cdM: 'MIN',
+    cdS: 'SEC',
+    shortcut: 'V switch view · C timer · F fullscreen',
   },
 });
+
+/** Target deadline: 28th of current month at 14:30 CST (UTC+8), or ?until=ISO override. */
+function resolveDeadlineMs(): number {
+  const param = new URLSearchParams(window.location.search).get('until');
+  if (param) {
+    const parsed = Date.parse(param);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return Date.parse(`${y}-${m}-28T14:30:00+08:00`);
+}
+
+function pad2(n: number) {
+  return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+}
 
 export default function ScreenUniverse() {
   const t = useL();
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
   const [mode, setMode] = useState<'wall' | 'globe'>('globe');
+  const [showCountdown, setShowCountdown] = useState<boolean>(() => {
+    const q = new URLSearchParams(window.location.search).get('countdown');
+    return q !== '0' && q !== 'false';
+  });
+  const deadlineMs = useMemo(resolveDeadlineMs, []);
+  const [remainSec, setRemainSec] = useState<number>(() => Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
   const [arrivals, setArrivals] = useState<PublicParticipant[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
@@ -66,15 +105,30 @@ export default function ScreenUniverse() {
   useEffect(load, [load]);
   useSSE({ participants: soon, teams: soon, draw: soon, redraw: soon, reset: () => { known.current = null; load(); }, reconnect: load });
 
-  // V key toggles between the WWDC Developer Globe & the Keynote Builder Wall
+  // Tick countdown cleanly every 250ms so seconds flip right on the boundary
+  useEffect(() => {
+    if (!showCountdown) return;
+    const tick = () => setRemainSec(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [showCountdown, deadlineMs]);
+
+  // V toggles Globe/Matrix; C toggles Lightning Build countdown
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'v' || e.key === 'V') setMode((m) => (m === 'wall' ? 'globe' : 'wall'));
+      if (e.key === 'c' || e.key === 'C') setShowCountdown((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const hours = Math.floor(remainSec / 3600);
+  const mins = Math.floor((remainSec % 3600) / 60);
+  const secs = remainSec % 60;
+  const cdState = remainSec === 0 ? 'done' : remainSec <= 300 ? 'urgent' : remainSec <= 1800 ? 'warn' : 'live';
 
   const now = arrivals[0];
   const list = people ?? [];
@@ -108,7 +162,49 @@ export default function ScreenUniverse() {
       <div className="scr-calico" />
 
       {mode === 'globe' ? (
-        <UniverseCanvas people={people} teams={teams} mode="screen" engineRef={engineRef} />
+        <>
+          <UniverseCanvas people={people} teams={teams} mode="screen" engineRef={engineRef} />
+          {showCountdown && (
+            <section className="su-cd" data-state={cdState} aria-live="off">
+              <div className="su-cd-head">
+                <i className="su-cd-dot" />
+                <span>{t('cdLabel')}</span>
+                <span className="su-cd-sep">·</span>
+                <span className="su-cd-due mono">{t('cdDeadline')}</span>
+              </div>
+
+              {remainSec > 0 ? (
+                <div className="su-cd-clock">
+                  <div className="su-cd-unit">
+                    <b>{pad2(hours)}</b>
+                    <span>{t('cdH')}</span>
+                  </div>
+                  <em className="su-cd-colon" aria-hidden="true">:</em>
+                  <div className="su-cd-unit">
+                    <b>{pad2(mins)}</b>
+                    <span>{t('cdM')}</span>
+                  </div>
+                  <em className="su-cd-colon" aria-hidden="true">:</em>
+                  <div className="su-cd-unit">
+                    <b>{pad2(secs)}</b>
+                    <span>{t('cdS')}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="su-cd-done-box">
+                  <div className="su-cd-clock">
+                    <div className="su-cd-unit"><b>00</b></div>
+                    <em className="su-cd-colon" aria-hidden="true">:</em>
+                    <div className="su-cd-unit"><b>00</b></div>
+                    <em className="su-cd-colon" aria-hidden="true">:</em>
+                    <div className="su-cd-unit"><b>00</b></div>
+                  </div>
+                  <p className="su-cd-done-msg">{t('cdDone')}</p>
+                </div>
+              )}
+            </section>
+          )}
+        </>
       ) : (
         <main className="su-stage">
           {people && list.length === 0 ? (
@@ -155,6 +251,11 @@ export default function ScreenUniverse() {
         <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'globe' : 'wall'))}>
           {mode === 'wall' ? t('modeGlobe') : t('modeWall')}
         </button>
+        {mode === 'globe' && (
+          <button type="button" className="su-mode-btn mono" onClick={() => setShowCountdown((v) => !v)}>
+            {showCountdown ? t('cdHide') : t('cdShow')}
+          </button>
+        )}
         <span className="mono">{t('shortcut')}</span>
       </div>
     </ScreenFrame>
