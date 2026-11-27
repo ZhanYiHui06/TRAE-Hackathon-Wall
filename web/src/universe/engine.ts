@@ -66,7 +66,7 @@ const ATLAS_COLS = 6;
 const ATLAS_ROWS = 3;
 const ATLAS_COUNT = ATLAS_COLS * ATLAS_ROWS; // 18 distinct 3D avatars
 const ATLAS_TILE = 224;
-const MEDALLION_PX = 144; // pre-baked circular avatar sprite resolution
+const MEDALLION_PX = 224; // pre-baked circular avatar sprite resolution (matches native 224px atlas tile)
 
 const CAM_DIST = 2.45;    // pinhole camera distance from unit sphere center
 const LIMB_Z = 1 / CAM_DIST; // exact front-hemisphere tangent limb (~0.408)
@@ -252,7 +252,7 @@ function paintGlow([r, g, b]: [number, number, number]): HTMLCanvasElement {
 }
 
 function makeLabel(text: string, px: number, dpr: number, color: string, accent: boolean): HTMLCanvasElement {
-  const font = `${accent ? 650 : 540} ${px}px "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif`;
+  const font = `${accent ? 700 : 600} ${px}px "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif`;
   const m = document.createElement('canvas').getContext('2d')!;
   m.font = font;
   const tw = Math.ceil(m.measureText(text).width);
@@ -949,7 +949,7 @@ export class UniverseEngine {
 
     // ─── 5. Project Checked-in Builders & Compute Nonlinear Dot ↔ Avatar Morph ───
     const fullAvatarRad = screen
-      ? clamp(Math.min(W, H) * 0.030, 22, 31)
+      ? clamp(Math.min(W, H) * 0.048, 34, 56)
       : compact ? 22 : 25;
     const exitBottomY = H - (screen ? 22 : 90); // shrink back to dot neatly above interactive bottom dock
 
@@ -1177,7 +1177,7 @@ export class UniverseEngine {
               : `rgba(255,255,255,${(0.24 * dimAlpha).toFixed(2)})`;
 
       ctx.strokeStyle = ringColor;
-      ctx.lineWidth = isMe || isSel ? 2.0 : 1.25;
+      ctx.lineWidth = screen ? (isMe || isSel ? 2.6 : 1.8) : (isMe || isSel ? 2.0 : 1.25);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, TAU);
       ctx.stroke();
@@ -1185,7 +1185,7 @@ export class UniverseEngine {
       // Tiny TRAE-green status beacon dot at bottom-right of "me" or newly teamed builders
       if (mVal > 0.65 && (isMe || n.p.teamId)) {
         const bx = x + r * 0.72, by = y + r * 0.72;
-        const br = clamp(r * 0.16, 3.0, 4.5);
+        const br = screen ? clamp(r * 0.16, 4.5, 7.5) : clamp(r * 0.16, 3.0, 4.5);
         ctx.fillStyle = '#040608';
         ctx.beginPath();
         ctx.arc(bx, by, br + 1.4, 0, TAU);
@@ -1218,7 +1218,7 @@ export class UniverseEngine {
     // ─── 9. Collision-Culled Floating Name Pills (appear cleanly only while avatar is bloomed) ───
     type Cand = { n: Node; pr: number; a: number; x: number; y: number; w: number; h: number };
     const cands: Cand[] = [];
-    const fontPx = screen ? clamp(Math.round(H / 64), 12, 17) : 11.5;
+    const fontPx = screen ? clamp(Math.round(H / 40), 18, 28) : 11.5;
     const budget = screen ? 24 : 18;
 
     for (const n of visibleNodes) {
@@ -1233,12 +1233,12 @@ export class UniverseEngine {
       const text = isMe && this.opts.meLabel ? `${n.p.name} · ${this.opts.meLabel}` : n.p.name;
       const key = `${text}|${fontPx}|${isMe}|${dpr}`;
       if (n.labelKey !== key || !n.label) {
-        n.label = makeLabel(text, fontPx, dpr, isMe ? `rgb(${GREEN})` : 'rgba(244,246,248,0.92)', isMe);
+        n.label = makeLabel(text, fontPx, dpr, isMe ? `rgb(${GREEN})` : 'rgba(252,253,255,0.96)', isMe);
         n.labelKey = key;
       }
       const lw = n.label.width / dpr, lh = n.label.height / dpr;
       const x = clamp(n.sx - lw / 2, 8, Math.max(8, W - lw - 8));
-      const y = n.sy + n.rad + 5;
+      const y = n.sy + n.rad + (screen ? 8 : 5);
       const pr = (isMe ? 0 : n.id === this.selected ? 1 : (this.matches?.has(n.id) ?? false) ? 2 : 3) + (1 - n.morph) + n.depth * 0.1;
       cands.push({ n, pr, a, x, y, w: lw, h: lh });
     }
