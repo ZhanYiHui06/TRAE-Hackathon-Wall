@@ -8,6 +8,7 @@ import { ArrivalOverlay } from '../universe/ArrivalOverlay';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
 import type { UniverseEngine } from '../universe/engine';
 import { Num } from '../components/motion';
+import ScreenShowcase from './ScreenShowcase';
 import './screen-universe.css';
 
 const useL = createT({
@@ -58,6 +59,10 @@ function pad2(n: number) {
   return String(Math.max(0, Math.floor(n))).padStart(2, '0');
 }
 
+function parseScreenMode(v: unknown): ScreenMode | null {
+  return v === 'checkin' || v === 'build' || v === 'showcase' ? v : null;
+}
+
 export default function ScreenUniverse() {
   const t = useL();
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
@@ -73,9 +78,8 @@ export default function ScreenUniverse() {
 
   const load = useCallback(() => {
     api.state().then((st) => {
-      if (st?.settings?.screenMode === 'build' || st?.settings?.screenMode === 'checkin') {
-        setScreenMode(st.settings.screenMode);
-      }
+      const m = parseScreenMode(st?.settings?.screenMode);
+      if (m) setScreenMode(m);
     }).catch(() => {});
     api.participants().then((list) => {
       if (known.current) {
@@ -101,7 +105,8 @@ export default function ScreenUniverse() {
     draw: soon,
     redraw: soon,
     settings: (s) => {
-      if (s?.screenMode === 'build' || s?.screenMode === 'checkin') setScreenMode(s.screenMode);
+      const m = parseScreenMode(s?.screenMode);
+      if (m) setScreenMode(m);
     },
     reset: () => { known.current = null; load(); },
     reconnect: load,
@@ -139,6 +144,10 @@ export default function ScreenUniverse() {
 
   // Auto-fit grid columns so 60-70 builders fit comfortably on 16:9 without scrollbars
   const cols = list.length <= 16 ? 4 : list.length <= 30 ? 6 : list.length <= 48 ? 8 : list.length <= 72 ? 9 : 10;
+
+  if (screenMode === 'showcase') {
+    return <ScreenShowcase autoPlay />;
+  }
 
   return (
     <ScreenFrame

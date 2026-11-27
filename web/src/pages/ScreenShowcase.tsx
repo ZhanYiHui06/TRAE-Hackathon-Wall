@@ -10,22 +10,25 @@ import './screen-showcase.css';
 const useL = createT({
   zh: {
     title: '作品展示', emptyTitle: '作品展示即将开始', emptyLead: '已有 {n} 支队伍提交作品',
-    keys: '← → 翻页 · Home / End 首尾 · F 全屏',
+    keys: 'Space 暂停/继续 · ← → 翻页 · F 全屏',
     by: 'TEAM', fresh: '新作品到达', liveDemo: 'DEMO LIVE', screenshot: 'SHOWCASE',
     prev: '上一个作品', next: '下一个作品',
+    playing: '自动循环', paused: '已暂停',
   },
   en: {
     title: 'Showcase', emptyTitle: 'The showcase starts soon', emptyLead: '{n} teams have submitted',
-    keys: '← → browse · Home / End · F fullscreen',
+    keys: 'Space pause/play · ← → browse · F fullscreen',
     by: 'TEAM', fresh: 'New submission', liveDemo: 'DEMO LIVE', screenshot: 'SHOWCASE',
     prev: 'Previous project', next: 'Next project',
+    playing: 'AUTO LOOP', paused: 'PAUSED',
   },
 });
 
 const WINDOW = 3; // visible cards on each side of center
+const AUTO_MS = 6500;
 const CAT_TAG = { scene: '01', action: '02', twist: '03' } as const;
 
-export default function ScreenShowcase() {
+export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean } = {}) {
   const t = useL();
   const tc = useT();
   const { lang } = useLang();
@@ -33,6 +36,8 @@ export default function ScreenShowcase() {
   const [submitted, setSubmitted] = useState(0);
   const [curId, setCurId] = useState<string | null>(null);
   const [moving, setMoving] = useState<'prev' | 'next' | null>(null);
+  const [playing, setPlaying] = useState(autoPlay);
+  const [tickKey, setTickKey] = useState(0);
   const moveTimer = useRef(0);
   const itemsRef = useRef<ShowcaseItem[]>([]);
   const [fresh, setFresh] = useState<ShowcaseItem | null>(null);
@@ -80,32 +85,51 @@ export default function ScreenShowcase() {
   const curRef = useRef(cur);
   curRef.current = cur;
 
-  const go = useCallback((to: number) => {
+  const go = useCallback((to: number, dirHint?: 'prev' | 'next', manual = true) => {
     const l = itemsRef.current;
-    if (!l.length) return;
-    const i = Math.max(0, Math.min(l.length - 1, to));
+    const n = l.length;
+    if (!n) return;
+    const i = ((to % n) + n) % n;
     if (i === curRef.current) return;
-    const dir = i > curRef.current ? 'next' : 'prev';
+    let dir: 'prev' | 'next' = dirHint ?? 'next';
+    if (!dirHint) {
+      let diff = i - curRef.current;
+      if (diff > n / 2) diff -= n;
+      else if (diff < -n / 2) diff += n;
+      dir = diff >= 0 ? 'next' : 'prev';
+    }
     setCurId(l[i].teamId);
     setMoving(dir);
+    if (manual) setTickKey((k) => k + 1);
     window.clearTimeout(moveTimer.current);
     moveTimer.current = window.setTimeout(() => setMoving(null), 170);
   }, []);
 
+  const step = useCallback((delta: number, manual = true) => {
+    go(curRef.current + delta, delta >= 0 ? 'next' : 'prev', manual);
+  }, [go]);
+
+  // Continuous Cover Flow auto-loop
+  useEffect(() => {
+    if (!playing || list.length <= 1) return;
+    const id = window.setInterval(() => step(1, false), AUTO_MS);
+    return () => window.clearInterval(id);
+  }, [playing, list.length, tickKey, step]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const c = curRef.current;
       switch (e.key) {
-        case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter': e.preventDefault(); go(c + 1); break;
-        case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': e.preventDefault(); go(c - 1); break;
+        case ' ': e.preventDefault(); setPlaying((p) => !p); break;
+        case 'ArrowRight': case 'ArrowDown': case 'PageDown': case 'Enter': e.preventDefault(); step(1); break;
+        case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': e.preventDefault(); step(-1); break;
         case 'Home': e.preventDefault(); go(0); break;
         case 'End': e.preventDefault(); go(itemsRef.current.length - 1); break;
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, [go, step]);
 
   // swipe / click on stage
   const down = useRef<{ x: number; t: number } | null>(null);
@@ -115,13 +139,13 @@ export default function ScreenShowcase() {
     down.current = null;
     if (!d) return;
     const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 50) { go(cur + (dx < 0 ? 1 : -1)); return; }
+    if (Math.abs(dx) > 50) { step(dx < 0 ? 1 : -1); return; }
     if (Date.now() - d.t > 500) return;
     if ((e.target as HTMLElement).closest('button, a')) return;
     const card = (e.target as HTMLElement).closest<HTMLElement>('[data-idx]');
     if (card) { const i = Number(card.dataset.idx); if (i !== cur) go(i); return; }
     const x = e.clientX / window.innerWidth;
-    if (x < 0.22) go(cur - 1); else if (x > 0.78) go(cur + 1);
+    if (x < 0.22) step(-1); else if (x > 0.78) step(1);
   };
 
   return (
@@ -158,8 +182,17 @@ export default function ScreenShowcase() {
 
           <div className="sc-stage" data-moving={moving ?? undefined} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
             {list.map((it, i) => {
-              const d = i - cur;
-              if (Math.abs(d) > WINDOW + 1) return null;
+              const n = list.length;
+              let d = i - cur;
+              if (n > 2) {
+                if (d > n / 2) d -= n;
+                else if (d < -n / 2) d += n;
+              } else if (n === 2) {
+                d = i === cur ? 0 : 1;
+              }
+              const effWin = n >= 9 ? WINDOW : Math.min(WINDOW, Math.max(1, Math.floor((n - 1) / 2)));
+              const maxRender = n >= 9 ? effWin + 1 : effWin;
+              if (Math.abs(d) > maxRender) return null;
               const a = Math.abs(d), s = Math.sign(d);
               const x = d === 0 ? '0vw' : `${s * (39 + (a - 1) * 7.2)}vw`;
               const z = d === 0 ? '0vw' : `${-14 - (a - 1) * 4.5}vw`;
@@ -168,7 +201,7 @@ export default function ScreenShowcase() {
               const dim = d === 0 ? 0 : Math.min(0.65, 0.22 + a * 0.14);
               const style: React.CSSProperties = {
                 transform: `translate3d(${x}, 0, ${z}) rotateY(${ry}) scale(${sc})`,
-                opacity: a > WINDOW ? 0 : 1,
+                opacity: a > effWin ? 0 : 1,
                 zIndex: d === 0 ? 110 : 90 - a,
               };
               const host = it.demoUrl ? it.demoUrl.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') : '';
@@ -222,20 +255,20 @@ export default function ScreenShowcase() {
             <div className="sc-blur sc-blur-far sc-blur-r" aria-hidden="true" />
           </div>
 
-          {/* Subtle navigation chevrons */}
-          {cur > 0 && (
-            <button type="button" className="sc-nav sc-nav-l" onClick={() => go(cur - 1)} aria-label={t('prev')}>
-              <Icon name="chevronLeft" size={26} />
-            </button>
-          )}
-          {cur < list.length - 1 && (
-            <button type="button" className="sc-nav sc-nav-r" onClick={() => go(cur + 1)} aria-label={t('next')}>
-              <Icon name="chevronRight" size={26} />
-            </button>
+          {/* Subtle navigation chevrons (circular loop) */}
+          {list.length > 1 && (
+            <>
+              <button type="button" className="sc-nav sc-nav-l" onClick={() => step(-1)} aria-label={t('prev')}>
+                <Icon name="chevronLeft" size={26} />
+              </button>
+              <button type="button" className="sc-nav sc-nav-r" onClick={() => step(1)} aria-label={t('next')}>
+                <Icon name="chevronRight" size={26} />
+              </button>
+            </>
           )}
 
           {fresh && (
-            <button type="button" className="sc-fresh" key={fresh.teamId} onClick={() => { setCurId(fresh.teamId); setFresh(null); }}>
+            <button type="button" className="sc-fresh" key={fresh.teamId} onClick={() => { setCurId(fresh.teamId); setFresh(null); setTickKey((k) => k + 1); }}>
               <span className="mono">{t('fresh')}</span><strong>{fresh.title}</strong><em>{fresh.teamName}</em>
             </button>
           )}
@@ -244,10 +277,21 @@ export default function ScreenShowcase() {
             <div className="sc-pills" aria-hidden="true">
               {list.map((it, i) => (
                 <button type="button" key={it.teamId} className="sc-pill" data-on={i === cur}
-                  onClick={() => go(i)} aria-label={`${i + 1}`} />
+                  onClick={() => go(i)} aria-label={`${i + 1}`}>
+                  {i === cur && playing && list.length > 1 && (
+                    <span className="sc-pill-fill" key={`${cur}-${tickKey}`} style={{ animationDuration: `${AUTO_MS}ms` }} />
+                  )}
+                </button>
               ))}
             </div>
-            <span className="sc-keys mono">{t('keys')}</span>
+            <div className="sc-foot-r">
+              {list.length > 1 && (
+                <button type="button" className="sc-play-btn mono" data-on={playing} onClick={() => setPlaying((p) => !p)}>
+                  <i />{playing ? t('playing') : t('paused')}
+                </button>
+              )}
+              <span className="sc-keys mono">{t('keys')}</span>
+            </div>
           </footer>
         </>
       )}

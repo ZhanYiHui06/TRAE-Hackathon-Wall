@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { createT, errCode, errText, kwText, phaseOf, useLang, useT } from '../i18n';
 import { useMeLive } from '../live';
@@ -98,6 +98,7 @@ const useL = createT({
     renamed: '队名已更新',
     drawOpenNow: '抽题通道已开放',
     openSeat: '招募 1 位队友',
+    goShowcase: '作品展示',
   },
   en: {
     eyebrow: 'BUILDER HUB',
@@ -182,6 +183,7 @@ const useL = createT({
     renamed: 'Team renamed',
     drawOpenNow: 'Topic draw is open',
     openSeat: '1 open seat',
+    goShowcase: 'Showcase',
   },
 });
 
@@ -197,6 +199,7 @@ export default function Universe() {
   const tc = useT();
   const { lang } = useLang();
   const loc = useLocation();
+  const nav = useNavigate();
   const [people, setPeople] = useState<PublicParticipant[] | null>(null);
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
   const [view, setView] = useState<'globe' | 'builders' | 'teams'>('globe');
@@ -218,6 +221,17 @@ export default function Universe() {
     participants: peopleSoon, teams: allSoon, draw: allSoon, redraw: allSoon, submission: allSoon, reconnect: loadAll,
   });
   useEffect(loadAll, [loadAll]);
+
+  // When host flips screenMode into 'showcase' live, automatically take participants to Showcase
+  const prevScreenMode = useRef<string | null>(null);
+  useEffect(() => {
+    const mode = settings?.screenMode ?? null;
+    if (!mode) return;
+    if (prevScreenMode.current && prevScreenMode.current !== 'showcase' && mode === 'showcase') {
+      nav('/showcase');
+    }
+    prevScreenMode.current = mode;
+  }, [settings?.screenMode, nav]);
 
   const meId = me?.participant.id ?? null;
   const freshState = loc.state as { fresh?: boolean; participant?: PublicParticipant } | null;
@@ -425,10 +439,17 @@ export default function Universe() {
 
   return (
     <div className="page hub" data-view={view}>
-      <TopBar to="/universe">
-        <span className="hub-phase mono" data-live={phase === 'draw' || phase === 'build' || phase === 'teaming'}>
-          <i />{tc(`phase.${phase}`)}
-        </span>
+      <TopBar to={settings?.screenMode === 'showcase' ? '/showcase' : '/universe'}>
+        {settings?.screenMode === 'showcase' ? (
+          <Link className="btn btn-sm btn-primary" to="/showcase">
+            <Icon name="sparkles" size={14} />
+            <span>{t('goShowcase')}</span>
+          </Link>
+        ) : (
+          <span className="hub-phase mono" data-live={phase === 'draw' || phase === 'build' || phase === 'teaming'}>
+            <i />{tc(`phase.${phase}`)}
+          </span>
+        )}
       </TopBar>
 
       {/* Persistent fixed top command bar — stays pixel-locked across Globe / Builders / Teams */}

@@ -104,7 +104,7 @@ export const catKey = (c: Category) => `cat.${c}` as const;
 export type Phase = 'waiting' | 'checkin' | 'teaming' | 'draw' | 'build' | 'showcase';
 export function phaseOf(s: Settings | null | undefined): Phase {
   if (!s) return 'waiting';
-  if (s.showcaseOpen) return 'showcase';
+  if (s.screenMode === 'showcase' || s.showcaseOpen) return 'showcase';
   if (s.submissionOpen) return 'build';
   if (s.drawOpen) return 'draw';
   if (s.teamingOpen) return 'teaming';

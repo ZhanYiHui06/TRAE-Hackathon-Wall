@@ -325,7 +325,10 @@ describe('submission + showcase + judging', () => {
       assert.equal(r.status, 200);
     }
     assert.deepEqual((await s.api('GET', '/api/showcase')).body, []);
-    await s.setSettings({ showcaseOpen: true });
+    await s.setSettings({ screenMode: 'showcase' });
+    const stAfter = (await s.api('GET', '/api/state')).body.settings;
+    assert.equal(stAfter.screenMode, 'showcase');
+    assert.equal(stAfter.showcaseOpen, true);
     const sc = (await s.api('GET', '/api/showcase')).body;
     assert.equal(sc.length, 2);
     assert.equal(sc[0].title, '作品一');

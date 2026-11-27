@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { api, session } from '../api';
 import { errStatus, errText, useLang } from '../i18n';
 import { throttle, useSSE } from '../sse';
-import type { AdminOverview } from '../types';
+import type { AdminOverview, ScreenMode } from '../types';
 import { Loading, TopBar, toast } from '../components/ui';
 import { useA } from './copy';
 import { CriteriaTab, DangerTab, JudgesTab, KeywordsTab, PeopleTab, ResultsTab } from './tabs';
@@ -13,7 +13,7 @@ import './admin.css';
 const TABS = ['overview', 'keywords', 'people', 'judges', 'criteria', 'results', 'interpret', 'danger'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_KEY = { overview: 'tabOverview', keywords: 'tabKeywords', people: 'tabPeople', judges: 'tabJudges', criteria: 'tabCriteria', results: 'tabResults', interpret: 'tabInterpret', danger: 'tabDanger' } as const;
-const SWITCHES: ('checkinOpen' | 'teamingOpen' | 'drawOpen' | 'submissionOpen' | 'showcaseOpen')[] = ['checkinOpen', 'teamingOpen', 'drawOpen', 'submissionOpen', 'showcaseOpen'];
+const SWITCHES: ('checkinOpen' | 'teamingOpen' | 'drawOpen' | 'submissionOpen')[] = ['checkinOpen', 'teamingOpen', 'drawOpen', 'submissionOpen'];
 
 export type AdminCtx = {
   ov: AdminOverview;
@@ -127,7 +127,7 @@ function OverviewTab({ ov, run }: AdminCtx) {
   const c = ov.counts;
   const exportCsv = (type: 'participants' | 'teams' | 'results') =>
     api.admin.exportCsv(type).catch((e) => toast(errText(e, lang), 'error'));
-  const screenMode = ov.settings.screenMode === 'build' ? 'build' : 'checkin';
+  const screenMode: ScreenMode = ov.settings.screenMode === 'build' ? 'build' : ov.settings.screenMode === 'showcase' ? 'showcase' : 'checkin';
   return (
     <>
       <div className="ad-stats stagger">
@@ -163,6 +163,18 @@ function OverviewTab({ ov, run }: AdminCtx) {
               {screenMode === 'build' && <span className="chip chip-ok">{t('active')}</span>}
             </div>
             <p>{t('screenModeBuildD')}</p>
+          </button>
+          <button
+            type="button"
+            className="ad-stage-card"
+            data-on={screenMode === 'showcase'}
+            onClick={() => screenMode !== 'showcase' && run(() => api.admin.settings({ screenMode: 'showcase' }), t('saved'))}
+          >
+            <div className="ad-stage-head">
+              <strong>{t('screenModeShowcase')}</strong>
+              {screenMode === 'showcase' && <span className="chip chip-ok">{t('active')}</span>}
+            </div>
+            <p>{t('screenModeShowcaseD')}</p>
           </button>
         </div>
       </section>

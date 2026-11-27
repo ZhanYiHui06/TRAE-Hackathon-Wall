@@ -89,8 +89,8 @@ const TopBarCtx = createContext<TopBarCtxValue | null>(null);
 function defaultBrandTo(pathname: string) {
   if (pathname.startsWith('/judge/')) return '#';
   if (pathname.startsWith('/admin')) return '/admin';
-  if (pathname.startsWith('/checkin')) return '/';
-  return '/universe';
+  if (pathname.startsWith('/showcase')) return '/showcase';
+  return '/';
 }
 
 export function TopBarHost({ children }: { children: ReactNode }) {

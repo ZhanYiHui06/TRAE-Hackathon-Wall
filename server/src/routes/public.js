@@ -11,7 +11,7 @@ export default async function publicRoutes(app, { store, cache, bus, auth, inter
   app.get('/api/keywords', async () => cache.get('keywords', () => store.listKeywordsActive()));
   app.get('/api/participants', async () => cache.get('participants', () => store.listParticipants()));
   app.get('/api/teams', async () => cache.get('teams', () => store.listTeams()));
-  app.get('/api/showcase', async () => (settings().showcaseOpen ? cache.get('showcase', () => store.showcase()) : []));
+  app.get('/api/showcase', async () => ((settings().screenMode === 'showcase' || settings().showcaseOpen) ? cache.get('showcase', () => store.showcase()) : []));
   app.get('/api/draws/recent', async () => cache.get('draws', () => store.recentDraws()));
 
   app.get('/api/events', (req, reply) => {

@@ -36,7 +36,11 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
   /** @type {typeof DEFAULT_SETTINGS} */
   let settings = { ...DEFAULT_SETTINGS };
   const row = db.prepare("SELECT value FROM settings WHERE key = 'settings'").get();
-  if (row) { try { settings = { ...DEFAULT_SETTINGS, ...JSON.parse(row.value) }; } catch {} }
+  if (row) {
+    try { settings = { ...DEFAULT_SETTINGS, ...JSON.parse(row.value) }; } catch {}
+    if (settings.screenMode === 'showcase') settings.showcaseOpen = true;
+    else if (settings.showcaseOpen) settings.screenMode = 'showcase';
+  }
   const saveSettings = () => db.prepare("INSERT INTO settings (key, value) VALUES ('settings', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(settings));
 
   // ---------------------------------------------------------------- views
@@ -207,9 +211,18 @@ export function createStore(db, { uploadsDir, publicBaseUrl }) {
     // ---- settings
     getSettings: () => ({ ...settings }),
     updateSettings(patch) {
+      const hasScreenMode = patch?.screenMode === 'checkin' || patch?.screenMode === 'build' || patch?.screenMode === 'showcase';
       for (const k of Object.keys(DEFAULT_SETTINGS)) {
         if (k === 'screenMode') {
-          if (patch?.screenMode === 'checkin' || patch?.screenMode === 'build') settings.screenMode = patch.screenMode;
+          if (hasScreenMode) settings.screenMode = patch.screenMode;
+        } else if (k === 'showcaseOpen') {
+          if (hasScreenMode) {
+            settings.showcaseOpen = patch.screenMode === 'showcase';
+          } else if (typeof patch?.showcaseOpen === 'boolean') {
+            settings.showcaseOpen = patch.showcaseOpen;
+            if (patch.showcaseOpen) settings.screenMode = 'showcase';
+            else if (settings.screenMode === 'showcase') settings.screenMode = 'checkin';
+          }
         } else if (typeof patch?.[k] === 'boolean') {
           settings[k] = patch[k];
         }

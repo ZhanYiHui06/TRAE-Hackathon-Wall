@@ -84,8 +84,15 @@ export default function Checkin() {
   const composing = useRef(false);
 
   useEffect(() => {
-    if (session.token()) api.me().then(() => nav('/universe', { replace: true })).catch(() => {});
-    api.state().then((s) => setClosed(!s.settings.checkinOpen)).catch(() => {});
+    const stateP = api.state().then((s) => {
+      setClosed(!s.settings.checkinOpen);
+      return s.settings.screenMode === 'showcase' || s.settings.showcaseOpen;
+    }).catch(() => false);
+    if (session.token()) {
+      Promise.all([api.me(), stateP])
+        .then(([, isShowcase]) => nav(isShowcase ? '/showcase' : '/universe', { replace: true }))
+        .catch(() => {});
+    }
   }, [nav]);
 
   const addSkill = (raw: string) => {
