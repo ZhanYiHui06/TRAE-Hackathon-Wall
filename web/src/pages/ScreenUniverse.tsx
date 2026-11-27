@@ -8,7 +8,7 @@ import { ArrivalOverlay } from '../universe/ArrivalOverlay';
 import { UniverseCanvas } from '../universe/UniverseCanvas';
 import type { UniverseEngine } from '../universe/engine';
 import { Num } from '../components/motion';
-import ScreenShowcase from './ScreenShowcase';
+import { CoverFlowStage } from './ScreenShowcase';
 import './screen-universe.css';
 
 const useL = createT({
@@ -69,12 +69,17 @@ export default function ScreenUniverse() {
   const [teams, setTeams] = useState<PublicTeam[] | null>(null);
   const [mode, setMode] = useState<'wall' | 'globe'>('globe');
   const [screenMode, setScreenMode] = useState<ScreenMode>('checkin');
+  const [showcaseStatus, setShowcaseStatus] = useState({ cur: 0, total: 0 });
   const deadlineMs = useMemo(resolveDeadlineMs, []);
   const [remainSec, setRemainSec] = useState<number>(() => Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
   const [arrivals, setArrivals] = useState<PublicParticipant[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const known = useRef<Set<string> | null>(null);
   const engineRef = useRef<UniverseEngine | null>(null);
+
+  const onShowcaseStatus = useCallback((cur: number, total: number) => {
+    setShowcaseStatus((prev) => (prev.cur === cur && prev.total === total ? prev : { cur, total }));
+  }, []);
 
   const load = useCallback(() => {
     api.state().then((st) => {
@@ -121,21 +126,25 @@ export default function ScreenUniverse() {
     return () => window.clearInterval(id);
   }, [screenMode, deadlineMs]);
 
-  // V toggles Globe/Matrix
+  // V toggles Globe/Matrix (disabled during Cover Flow showcase)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || screenMode === 'showcase') return;
       if (e.key === 'v' || e.key === 'V') setMode((m) => (m === 'wall' ? 'globe' : 'wall'));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [screenMode]);
 
   const hours = Math.floor(remainSec / 3600);
   const mins = Math.floor((remainSec % 3600) / 60);
   const secs = remainSec % 60;
   const cdState = remainSec === 0 ? 'done' : remainSec <= 300 ? 'urgent' : remainSec <= 1800 ? 'warn' : 'live';
   const siteHost = window.location.host;
+
+  const isShowcase = screenMode === 'showcase';
+  const showGlobe = isShowcase || mode === 'globe';
+  const horizonShift = screenMode === 'showcase' ? 0.75 : screenMode === 'build' ? 0.13 : 0;
 
   const now = arrivals[0];
   const list = people ?? [];
@@ -145,26 +154,29 @@ export default function ScreenUniverse() {
   // Auto-fit grid columns so 60-70 builders fit comfortably on 16:9 without scrollbars
   const cols = list.length <= 16 ? 4 : list.length <= 30 ? 6 : list.length <= 48 ? 8 : list.length <= 72 ? 9 : 10;
 
-  if (screenMode === 'showcase') {
-    return <ScreenShowcase autoPlay />;
-  }
-
   return (
     <ScreenFrame
-      className="su"
+      className={`su${isShowcase ? ' su-is-showcase' : ''}`}
       right={(
-        <div className="su-kpis">
-          <div className="su-kpi" data-hi="true">
-            <b className="mono"><Num value={list.length} ms={650} /></b>
-            <span className="mono">{t('checked')}</span>
+        <div className="su-right-stack">
+          <div className="su-kpis su-right-item" data-show={!isShowcase}>
+            <div className="su-kpi" data-hi="true">
+              <b className="mono"><Num value={list.length} ms={650} /></b>
+              <span className="mono">{t('checked')}</span>
+            </div>
+            <div className="su-kpi">
+              <b className="mono"><Num value={teams?.length ?? 0} ms={650} /></b>
+              <span className="mono">{t('teams')}</span>
+            </div>
+            <div className="su-kpi">
+              <b className="mono"><Num value={drawnCount} ms={650} /></b>
+              <span className="mono">{t('drawn')}</span>
+            </div>
           </div>
-          <div className="su-kpi">
-            <b className="mono"><Num value={teams?.length ?? 0} ms={650} /></b>
-            <span className="mono">{t('teams')}</span>
-          </div>
-          <div className="su-kpi">
-            <b className="mono"><Num value={drawnCount} ms={650} /></b>
-            <span className="mono">{t('drawn')}</span>
+
+          <div className="sc-count mono su-right-item" data-show={isShowcase && showcaseStatus.total > 0}>
+            <b>{String(showcaseStatus.cur + 1).padStart(2, '0')}</b>
+            <span> / {String(showcaseStatus.total).padStart(2, '0')}</span>
           </div>
         </div>
       )}
@@ -172,35 +184,43 @@ export default function ScreenUniverse() {
       <div className="scr-glow" />
       <div className="scr-calico" />
 
-      {mode === 'globe' ? (
+      {showGlobe ? (
         <>
           <UniverseCanvas
             people={people}
             teams={teams}
             mode="screen"
-            horizonShift={screenMode === 'build' ? 0.13 : 0}
+            horizonShift={horizonShift}
             engineRef={engineRef}
           />
 
-          {screenMode === 'checkin' ? (
-            <div className="su-hero-checkin" key="checkin">
-              <span>{t('checkinPre')}</span>
-              <strong className="su-hero-url">{siteHost}</strong>
-              <span>{t('checkinPost')}</span>
+          {/* Bottom-edge green diffuse horizon glow that stays smoothly at the page bottom during Cover Flow */}
+          <div className="sc-bottom-glow su-bottom-glow" data-show={isShowcase} aria-hidden="true" />
+
+          {/* Check-in stage guide: pure frameless typography above the Earth */}
+          <div className="su-hero-checkin" data-show={screenMode === 'checkin'} aria-hidden={screenMode !== 'checkin'}>
+            <span>{t('checkinPre')}</span>
+            <strong className="su-hero-url">{siteHost}</strong>
+            <span>{t('checkinPost')}</span>
+          </div>
+
+          {/* Lightning Build countdown: frameless green label + giant digits above shifted Earth */}
+          <section className="su-cd" data-state={cdState} data-show={screenMode === 'build'} aria-hidden={screenMode !== 'build'} aria-live="off">
+            <div className="su-cd-label">{t('cdLabel')}</div>
+            <div className="su-cd-clock">
+              <span>{pad2(hours)}</span>
+              <em className="su-cd-colon" aria-hidden="true">:</em>
+              <span>{pad2(mins)}</span>
+              <em className="su-cd-colon" aria-hidden="true">:</em>
+              <span>{pad2(secs)}</span>
             </div>
-          ) : (
-            <section className="su-cd" data-state={cdState} key="build" aria-live="off">
-              <div className="su-cd-label">{t('cdLabel')}</div>
-              <div className="su-cd-clock">
-                <span>{pad2(hours)}</span>
-                <em className="su-cd-colon" aria-hidden="true">:</em>
-                <span>{pad2(mins)}</span>
-                <em className="su-cd-colon" aria-hidden="true">:</em>
-                <span>{pad2(secs)}</span>
-              </div>
-              {remainSec === 0 && <p className="su-cd-done-msg">{t('cdDone')}</p>}
-            </section>
-          )}
+            {remainSec === 0 && <p className="su-cd-done-msg">{t('cdDone')}</p>}
+          </section>
+
+          {/* Cover Flow Showcase stage: glides smoothly into place as Earth sinks off the bottom */}
+          <div className="su-showcase-layer" data-show={isShowcase} aria-hidden={!isShowcase}>
+            <CoverFlowStage active={isShowcase} autoPlay onStatus={onShowcaseStatus} />
+          </div>
         </>
       ) : (
         <main className="su-stage">
@@ -234,7 +254,7 @@ export default function ScreenUniverse() {
         </main>
       )}
 
-      {now && (
+      {now && !isShowcase && (
         <ArrivalOverlay
           key={now.id}
           participant={now}
@@ -244,12 +264,14 @@ export default function ScreenUniverse() {
         />
       )}
 
-      <div className="su-mode">
-        <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'globe' : 'wall'))}>
-          {mode === 'wall' ? t('modeGlobe') : t('modeWall')}
-        </button>
-        <span className="mono">{t('shortcut')}</span>
-      </div>
+      {!isShowcase && (
+        <div className="su-mode">
+          <button type="button" className="su-mode-btn mono" onClick={() => setMode((m) => (m === 'wall' ? 'globe' : 'wall'))}>
+            {mode === 'wall' ? t('modeGlobe') : t('modeWall')}
+          </button>
+          <span className="mono">{t('shortcut')}</span>
+        </div>
+      )}
     </ScreenFrame>
   );
 }

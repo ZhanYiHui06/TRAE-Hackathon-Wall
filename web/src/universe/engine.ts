@@ -560,7 +560,7 @@ export class UniverseEngine {
   }
 
   setHorizonShift(ratio: number) {
-    const next = clamp(ratio, -0.1, 0.25);
+    const next = clamp(ratio, -0.1, 1.0);
     if (this.tgtHorizonShift === next) return;
     this.tgtHorizonShift = next;
     this.dirty = true;
@@ -823,10 +823,10 @@ export class UniverseEngine {
       moving = true;
     }
 
-    // Smooth vertical horizon shift (e.g. glide Earth down during Lightning Build countdown)
+    // Smooth vertical horizon shift (glide Earth down for countdown or off-screen for Cover Flow showcase)
     const dh = this.tgtHorizonShift - this.horizonShift;
     if (Math.abs(dh) > 1e-4) {
-      this.horizonShift += dh * (this.reduced ? 1 : 1 - Math.exp(-dt * 5.5));
+      this.horizonShift += dh * (this.reduced ? 1 : 1 - Math.exp(-dt * 4.5));
       moving = true;
     } else if (this.horizonShift !== this.tgtHorizonShift) {
       this.horizonShift = this.tgtHorizonShift;
@@ -955,7 +955,7 @@ export class UniverseEngine {
 
     const visibleNodes: Node[] = [];
 
-    for (const n of this.order) {
+    if (horizonTopY <= H + 12) for (const n of this.order) {
       // Strictly 1 active rotational copy per builder (handoff happens 300+ px off-screen → zero duplicates)
       const adir = this.pickHeroCopy(n.dir);
       n.activeDir = adir;

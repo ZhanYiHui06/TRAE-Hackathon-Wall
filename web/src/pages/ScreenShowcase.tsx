@@ -28,7 +28,15 @@ const WINDOW = 3; // visible cards on each side of center
 const AUTO_MS = 6500;
 const CAT_TAG = { scene: '01', action: '02', twist: '03' } as const;
 
-export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean } = {}) {
+export function CoverFlowStage({
+  active = true,
+  autoPlay = true,
+  onStatus,
+}: {
+  active?: boolean;
+  autoPlay?: boolean;
+  onStatus?: (cur: number, total: number) => void;
+}) {
   const t = useL();
   const tc = useT();
   const { lang } = useLang();
@@ -55,9 +63,15 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
     }).catch(() => {});
     api.state().then((s) => setSubmitted(s.counts.submitted)).catch(() => {});
   }, []);
+
   const soon = useMemo(() => throttle(load, 1000), [load]);
-  useEffect(load, [load]);
-  useSSE({ submission: soon, settings: soon, teams: soon, reset: load, reconnect: load });
+  useEffect(() => {
+    if (active) {
+      load();
+      setTickKey((k) => k + 1);
+    }
+  }, [active, load]);
+  useSSE({ submission: soon, settings: soon, teams: soon, reset: load, reconnect: load }, active);
 
   useEffect(() => {
     if (!fresh) return;
@@ -85,6 +99,10 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
   const curRef = useRef(cur);
   curRef.current = cur;
 
+  useEffect(() => {
+    onStatus?.(cur, list.length);
+  }, [cur, list.length, onStatus]);
+
   const go = useCallback((to: number, dirHint?: 'prev' | 'next', manual = true) => {
     const l = itemsRef.current;
     const n = l.length;
@@ -109,14 +127,15 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
     go(curRef.current + delta, delta >= 0 ? 'next' : 'prev', manual);
   }, [go]);
 
-  // Continuous Cover Flow auto-loop
+  // Continuous Cover Flow auto-loop while active
   useEffect(() => {
-    if (!playing || list.length <= 1) return;
+    if (!active || !playing || list.length <= 1) return;
     const id = window.setInterval(() => step(1, false), AUTO_MS);
     return () => window.clearInterval(id);
-  }, [playing, list.length, tickKey, step]);
+  }, [active, playing, list.length, tickKey, step]);
 
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       switch (e.key) {
@@ -129,7 +148,7 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, step]);
+  }, [active, go, step]);
 
   // swipe / click on stage
   const down = useRef<{ x: number; t: number } | null>(null);
@@ -149,13 +168,7 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
   };
 
   return (
-    <ScreenFrame className="sc"
-      right={list.length > 0 && (
-        <div className="sc-count mono">
-          <b>{String(cur + 1).padStart(2, '0')}</b>
-          <span> / {String(list.length).padStart(2, '0')}</span>
-        </div>
-      )}>
+    <>
       {/* directional X-only motion blur filter, applied briefly during peak flip velocity */}
       <svg className="sr" aria-hidden="true">
         <defs>
@@ -164,9 +177,6 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
           </filter>
         </defs>
       </svg>
-
-      <div className="scr-glow" />
-      <div className="scr-calico" />
 
       {items && list.length === 0 && (
         <div className="sc-empty">
@@ -178,8 +188,6 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
 
       {list.length > 0 && (
         <>
-          <div className="sc-floor" aria-hidden="true" />
-
           <div className="sc-stage" data-moving={moving ?? undefined} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
             {list.map((it, i) => {
               const n = list.length;
@@ -278,7 +286,7 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
               {list.map((it, i) => (
                 <button type="button" key={it.teamId} className="sc-pill" data-on={i === cur}
                   onClick={() => go(i)} aria-label={`${i + 1}`}>
-                  {i === cur && playing && list.length > 1 && (
+                  {i === cur && active && playing && list.length > 1 && (
                     <span className="sc-pill-fill" key={`${cur}-${tickKey}`} style={{ animationDuration: `${AUTO_MS}ms` }} />
                   )}
                 </button>
@@ -295,6 +303,28 @@ export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean
           </footer>
         </>
       )}
+    </>
+  );
+}
+
+export default function ScreenShowcase({ autoPlay = true }: { autoPlay?: boolean } = {}) {
+  const [status, setStatus] = useState({ cur: 0, total: 0 });
+  const onStatus = useCallback((cur: number, total: number) => {
+    setStatus((prev) => (prev.cur === cur && prev.total === total ? prev : { cur, total }));
+  }, []);
+
+  return (
+    <ScreenFrame className="sc"
+      right={status.total > 0 && (
+        <div className="sc-count mono">
+          <b>{String(status.cur + 1).padStart(2, '0')}</b>
+          <span> / {String(status.total).padStart(2, '0')}</span>
+        </div>
+      )}>
+      <div className="scr-glow" />
+      <div className="scr-calico" />
+      <div className="sc-bottom-glow" aria-hidden="true" />
+      <CoverFlowStage active autoPlay={autoPlay} onStatus={onStatus} />
     </ScreenFrame>
   );
 }
