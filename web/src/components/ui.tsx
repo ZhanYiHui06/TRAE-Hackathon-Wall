@@ -44,11 +44,11 @@ export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: numb
   );
 }
 
-export function BrandMark({ size = 28 }: { size?: number }) {
+export function BrandMark({ size = 28, color = '#32f08c' }: { size?: number; color?: string }) {
   return (
     <svg className="brand-mark" width={size} height={Math.round((size * 86) / 119)} viewBox="0 0 119 86" fill="none" aria-hidden="true">
       <path
-        fill="#32f08c"
+        fill={color}
         fillRule="evenodd"
         clipRule="evenodd"
         d="M0 0H119V86H17V69H0V0ZM17 17V69H102V17H17ZM46.5 31L58 42.5L46.5 54L35 42.5L46.5 31ZM81.5 31L93 42.5L81.5 54L70 42.5L81.5 31Z"

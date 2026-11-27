@@ -19,18 +19,8 @@
   padding: 2.8vh 3.4vw 0;
   pointer-events: none;
 }
-.scr-brand { display: flex; align-items: center; gap: 1.6vh; min-width: 0; }
-.scr-mark-box {
-  width: 5.4vh; height: 5.4vh;
-  border-radius: 1.2vh;
-  border: 1px solid var(--green-line);
-  background: rgba(50, 240, 140, 0.07);
-  display: grid;
-  place-items: center;
-  flex: none;
-  box-shadow: 0 0 2.4vh rgba(50, 240, 140, 0.14);
-}
-.scr-mark-box .brand-mark { width: 3.4vh; height: auto; }
+.scr-brand { display: flex; align-items: center; gap: 1.5vh; min-width: 0; }
+.scr-brand .brand-mark { width: 4.6vh; height: auto; flex: none; }
 .scr-brand-txt { min-width: 0; }
 .scr-brand-row { display: flex; align-items: center; gap: 1.2vh; }
 .scr-brand-name { font-size: 2.35vh; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; }

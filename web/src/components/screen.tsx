@@ -24,13 +24,13 @@ export function ScreenFrame({ right, children, className = '' }: { right?: React
       {children}
       <header className="scr-top">
         <div className="scr-brand">
-          <div className="scr-mark-box"><BrandMark size={38} /></div>
+          <BrandMark size={44} color="#ffffff" />
           <div className="scr-brand-txt">
             <div className="scr-brand-row">
               <span className="scr-brand-name">{t('brand.name')}</span>
               <span className="scr-live"><i />LIVE</span>
             </div>
-            <div className="scr-brand-sub">{t('brand.sub')} · {t('brand.host')}</div>
+            <div className="scr-brand-sub">AI Coding Hackathon</div>
           </div>
         </div>
         <div className="scr-right">{right}</div>
