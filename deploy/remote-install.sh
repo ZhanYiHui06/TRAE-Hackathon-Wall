@@ -17,7 +17,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 log() { printf '\033[1;34m[remote]\033[0m %s\n' "$*"; }
 
 # ---------------------------------------------------------------- dirs + env
-mkdir -p "$DATA_DIR/uploads" /var/www/acme "$BACKUP_DIR"
+mkdir -p "$DATA_DIR/uploads" "$DATA_DIR/gallery" /var/www/acme "$BACKUP_DIR"
 chown -R www-data:www-data "$APP_DIR/shared"
 chmod 750 "$DATA_DIR"
 

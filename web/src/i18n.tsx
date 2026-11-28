@@ -60,6 +60,8 @@ const zh = {
   'nav.submit': '提交作品',
   'nav.interpret': '实时同声传译',
   'nav.interpretShort': '同传',
+  'nav.gallery': '活动现场相册',
+  'nav.galleryShort': '相册',
 } as const;
 type K = keyof typeof zh;
 const en: Record<K, string> = {
@@ -92,6 +94,8 @@ const en: Record<K, string> = {
   'nav.submit': 'Submit',
   'nav.interpret': 'Live Translation',
   'nav.interpretShort': 'Live',
+  'nav.gallery': 'Event Gallery',
+  'nav.galleryShort': 'Photos',
 };
 export const useT = createT<K>({ zh, en });
 

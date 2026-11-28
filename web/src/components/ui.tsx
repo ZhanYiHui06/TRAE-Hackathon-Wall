@@ -32,6 +32,10 @@ const PATHS = {
   external: 'M14 4h6v6M20 4 10 14M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6',
   captions: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm3 6h4m3 0h3m-10 4h6m3 0h1',
   mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 1 1-6 0V6a3 3 0 0 1 3-3Zm6 9a6 6 0 0 1-12 0m6 6v3m-4 0h8',
+  image: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm14 11-4.5-4.5-3.5 3.5-2-2L4 17m5-8a1.5 1.5 0 1 0 0 .01',
+  download: 'M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
+  play: 'M8 5.5v13l11-6.5-11-6.5Z',
+  pause: 'M8 5v14M16 5v14',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -114,6 +118,16 @@ export function TopBarHost({ children }: { children: ReactNode }) {
           <Brand to={brandTo} />
           <div className="topbar-actions">
             <div ref={setSlot} className="topbar-slot" />
+            <Link
+              to="/gallery"
+              className="topbar-interpret"
+              data-on={pathname === '/gallery' || undefined}
+              title={t('nav.gallery')}
+              aria-label={t('nav.gallery')}
+            >
+              <Icon name="image" size={14} />
+              <span>{t('nav.galleryShort')}</span>
+            </Link>
             <Link
               to="/interpret"
               className="topbar-interpret"

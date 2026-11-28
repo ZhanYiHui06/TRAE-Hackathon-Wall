@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify, { LogController } from 'fastify';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
@@ -49,6 +51,10 @@ export async function buildApp(config) {
 
   if (config.serveUploads) {
     await app.register(fastifyStatic, { root: config.uploadsDir, prefix: '/uploads/', decorateReply: false, maxAge: '1h' });
+    const galleryDir = path.join(config.dataDir, 'gallery');
+    if (fs.existsSync(galleryDir)) {
+      await app.register(fastifyStatic, { root: galleryDir, prefix: '/gallery-media/', decorateReply: false, maxAge: '1h' });
+    }
   }
 
   const auth = {

@@ -12,6 +12,7 @@ export default defineConfig({
       // SSE streams through http-proxy untouched as long as nothing buffers/compresses it.
       '/api': { target: backend, changeOrigin: true, ws: false, timeout: 0, proxyTimeout: 0 },
       '/uploads': { target: backend, changeOrigin: true },
+      '/gallery-media': { target: backend, changeOrigin: true },
     },
   },
   build: {

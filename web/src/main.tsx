@@ -10,6 +10,7 @@ import { Loading, Toasts, TopBarHost } from './components/ui';
 const Checkin = lazy(() => import('./pages/Checkin'));
 const Universe = lazy(() => import('./pages/Universe'));
 const Showcase = lazy(() => import('./pages/Showcase'));
+const Gallery = lazy(() => import('./pages/Gallery'));
 const Draw = lazy(() => import('./pages/Draw'));
 const Submit = lazy(() => import('./pages/Submit'));
 const Interpret = lazy(() => import('./pages/Interpret'));
@@ -47,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/checkin" element={<Checkin />} />
               <Route path="/universe" element={<Universe />} />
               <Route path="/showcase" element={<Showcase />} />
+              <Route path="/gallery" element={<Gallery />} />
               <Route path="/draw" element={<Draw />} />
               <Route path="/submit" element={<Submit />} />
               <Route path="/interpret" element={<Interpret />} />
