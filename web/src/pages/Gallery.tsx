@@ -4,7 +4,7 @@ import { createT } from '../i18n';
 import { Icon, TopBar } from '../components/ui';
 import './gallery.css';
 
-const TOTAL_PHOTOS = 37;
+const TOTAL_PHOTOS = 36;
 
 type PhotoItem = {
   index: number;
@@ -15,14 +15,14 @@ type PhotoItem = {
 };
 
 const PHOTOS: PhotoItem[] = Array.from({ length: TOTAL_PHOTOS }, (_, idx) => {
-  const n = idx + 1;
-  const tag = String(n).padStart(2, '0');
+  const displayTag = String(idx + 1).padStart(2, '0');
+  const fileTag = String(idx + 2).padStart(2, '0'); // 01.jpg (staff group photo) excluded
   return {
     index: idx,
-    tag,
-    thumb: `/gallery-media/thumb/${tag}.webp`,
-    full: `/gallery-media/full/${tag}.jpg`,
-    filename: `TRAE-NTU-Hackathon-2026-${tag}.jpg`,
+    tag: displayTag,
+    thumb: `/gallery-media/thumb/${fileTag}.webp`,
+    full: `/gallery-media/full/${fileTag}.jpg`,
+    filename: `TRAE-NTU-Hackathon-2026-${displayTag}.jpg`,
   };
 });
 
