@@ -34,13 +34,9 @@ location /uploads/ {
     add_header X-Content-Type-Options nosniff always;
 }
 
-# ---- event photo gallery (persists across releases in __DATA_DIR__/gallery)
-location /gallery-media/ {
-    alias __DATA_DIR__/gallery/;
-    try_files $uri =404;
-    access_log off;
-    add_header Cache-Control "public, max-age=2592000, immutable";
-    add_header X-Content-Type-Options nosniff always;
+# ---- event photo gallery (currently offline)
+location ^~ /gallery-media/ {
+    return 404;
 }
 
 # ---- SSE: no buffering, long-lived

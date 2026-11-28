@@ -119,16 +119,6 @@ export function TopBarHost({ children }: { children: ReactNode }) {
           <div className="topbar-actions">
             <div ref={setSlot} className="topbar-slot" />
             <Link
-              to="/gallery"
-              className="topbar-interpret"
-              data-on={pathname === '/gallery' || undefined}
-              title={t('nav.gallery')}
-              aria-label={t('nav.gallery')}
-            >
-              <Icon name="image" size={14} />
-              <span>{t('nav.galleryShort')}</span>
-            </Link>
-            <Link
               to="/interpret"
               className="topbar-interpret"
               data-on={pathname === '/interpret' || undefined}
