@@ -93,18 +93,18 @@
 }
 .gl-card:hover img { transform: scale(1.025); }
 
-/* Subtle darkroom hover bar (positioned at TOP so bottom dual watermarks are never obstructed!) */
+/* Subtle darkroom hover bar at BOTTOM so top-left dual watermark is never obstructed */
 .gl-frame-bar {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 26px;
-  background: linear-gradient(to bottom, rgba(5, 5, 7, 0.72), rgba(5, 5, 7, 0.25) 55%, transparent);
+  padding: 26px 12px 10px;
+  background: linear-gradient(to top, rgba(5, 5, 7, 0.72), rgba(5, 5, 7, 0.25) 55%, transparent);
   opacity: 0;
   transition: opacity var(--d-2);
   pointer-events: none;
@@ -152,7 +152,7 @@
 
 /* Always show subtle frame index on touch devices where hover doesn't exist */
 @media (hover: none) {
-  .gl-frame-bar { opacity: 1; padding: 8px 10px 18px; }
+  .gl-frame-bar { opacity: 1; padding: 18px 10px 8px; }
 }
 
 .gl-foot {
@@ -169,9 +169,13 @@
 .gl-lb {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
   z-index: 200;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: rgba(4, 5, 8, 0.96);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
@@ -179,6 +183,7 @@
 }
 
 .gl-lb-top {
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -215,11 +220,12 @@
 
 .gl-lb-stage {
   position: relative;
+  min-width: 0;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 56px;
+  padding: 16px 72px;
 }
 .gl-lb-img-wrap {
   width: 100%;
@@ -271,6 +277,8 @@
 .gl-lb-next { right: 14px; }
 
 .gl-lb-foot {
+  min-width: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -283,6 +291,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
