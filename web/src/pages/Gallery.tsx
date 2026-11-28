@@ -5,7 +5,6 @@ import { Icon, TopBar } from '../components/ui';
 import './gallery.css';
 
 const TOTAL_PHOTOS = 37;
-const SLIDE_MS = 4500;
 
 type PhotoItem = {
   index: number;
@@ -30,38 +29,30 @@ const PHOTOS: PhotoItem[] = Array.from({ length: TOTAL_PHOTOS }, (_, idx) => {
 const useL = createT({
   zh: {
     eyebrow: 'EVENT ARCHIVE · 2026.11.28',
-    title: '活动现场影像志',
-    lead: 'TRAE on Campus @南通大学 · AI Coding Hackathon 现场高清摄影精选（双水印纪念版），点击任意照片可全屏欣赏或保存高清原图。',
-    count: '{n} 帧定格',
-    slideshow: '幻灯片放映',
+    title: '活动现场画廊',
+    lead: 'TRAE on Campus @南通大学 · AI Coding Hackathon 现场高清摄影精选，点击任意照片查看大图或保存高清原图。',
+    count: '{n} 张照片',
     toShowcase: '作品展廊',
-    featuredTag: 'FEATURED · 01',
     download: '保存高清图',
     downloadShort: '下载',
-    play: '自动放映',
-    pause: '暂停放映',
     prev: '上一张',
     next: '下一张',
     close: '关闭',
-    keys: '← → 切换 · Space 放映/暂停 · Esc 退出',
+    keys: '← → 切换 · Esc 退出',
     footer: 'TRAE on Campus @南通大学 · DeepLearner Club × TRAE · 感谢每一位到场的 Builder',
   },
   en: {
     eyebrow: 'EVENT ARCHIVE · NOV 28, 2026',
     title: 'Event Photo Gallery',
     lead: 'TRAE on Campus @ Nantong University · AI Coding Hackathon official event highlights. Tap any frame to view full-screen or save in HD.',
-    count: '{n} frames',
-    slideshow: 'Slideshow',
+    count: '{n} photos',
     toShowcase: 'Showcase',
-    featuredTag: 'FEATURED · 01',
     download: 'Download HD',
     downloadShort: 'Save',
-    play: 'Play',
-    pause: 'Pause',
     prev: 'Previous photo',
     next: 'Next photo',
     close: 'Close',
-    keys: '← → browse · Space play/pause · Esc close',
+    keys: '← → browse · Esc close',
     footer: 'TRAE on Campus @ Nantong University · DeepLearner Club × TRAE · Thank you, Builders',
   },
 });
@@ -69,20 +60,11 @@ const useL = createT({
 export default function Gallery() {
   const t = useL();
   const [active, setActive] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
   const stripRef = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
-  const openAt = useCallback((idx: number, autoPlay = false) => {
-    setActive(idx);
-    setPlaying(autoPlay);
-  }, []);
-
-  const close = useCallback(() => {
-    setActive(null);
-    setPlaying(false);
-  }, []);
-
+  const openAt = useCallback((idx: number) => setActive(idx), []);
+  const close = useCallback(() => setActive(null), []);
   const step = useCallback((delta: number) => {
     setActive((cur) => (cur === null ? null : ((cur + delta) % TOTAL_PHOTOS + TOTAL_PHOTOS) % TOTAL_PHOTOS));
   }, []);
@@ -95,26 +77,18 @@ export default function Gallery() {
     return () => { document.body.style.overflow = prev; };
   }, [active]);
 
-  // Keyboard shortcuts inside lightbox
+  // Keyboard navigation inside lightbox
   useEffect(() => {
     if (active === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); }
-      else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); setPlaying(false); step(1); }
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setPlaying(false); step(-1); }
-      else if (e.key === ' ') { e.preventDefault(); setPlaying((p) => !p); }
+      else if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); step(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); step(-1); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [active, close, step]);
-
-  // Slideshow timer
-  useEffect(() => {
-    if (active === null || !playing) return;
-    const id = window.setInterval(() => step(1), SLIDE_MS);
-    return () => window.clearInterval(id);
-  }, [active, playing, step]);
 
   // Preload adjacent full-res JPGs for instant navigation
   useEffect(() => {
@@ -160,10 +134,6 @@ export default function Gallery() {
             <p className="gl-lead">{t('lead')}</p>
           </div>
           <div className="gl-head-act">
-            <button type="button" className="btn btn-primary" onClick={() => openAt(0, true)}>
-              <Icon name="play" size={15} />
-              <span>{t('slideshow')}</span>
-            </button>
             <Link className="btn" to="/showcase">
               <Icon name="sparkles" size={15} />
               <span>{t('toShowcase')}</span>
@@ -171,7 +141,7 @@ export default function Gallery() {
           </div>
         </header>
 
-        {/* Contact-Sheet Grid (#01..#37) */}
+        {/* Photo Gallery Grid (#01..#37) */}
         <section className="gl-grid" aria-label={t('title')}>
           {PHOTOS.map((ph) => (
             <figure className="gl-card" key={ph.tag} onClick={() => openAt(ph.index)}>
@@ -203,7 +173,7 @@ export default function Gallery() {
         </footer>
       </main>
 
-      {/* Cinema Lightbox */}
+      {/* Lightbox Viewer */}
       {current && (
         <div
           className="gl-lb"
@@ -218,15 +188,6 @@ export default function Gallery() {
               <span> / {String(TOTAL_PHOTOS).padStart(2, '0')}</span>
             </div>
             <div className="gl-lb-act">
-              <button
-                type="button"
-                className="btn btn-sm"
-                data-on={playing || undefined}
-                onClick={() => setPlaying((p) => !p)}
-              >
-                <Icon name={playing ? 'pause' : 'play'} size={14} />
-                <span>{playing ? t('pause') : t('play')}</span>
-              </button>
               <a
                 className="btn btn-sm btn-primary"
                 href={current.full}
@@ -261,7 +222,6 @@ export default function Gallery() {
               const dx = tc.clientX - st.x;
               const dy = tc.clientY - st.y;
               if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                setPlaying(false);
                 step(dx < 0 ? 1 : -1);
               }
             }}
@@ -269,7 +229,7 @@ export default function Gallery() {
             <button
               type="button"
               className="gl-lb-nav gl-lb-prev"
-              onClick={() => { setPlaying(false); step(-1); }}
+              onClick={() => step(-1)}
               aria-label={t('prev')}
             >
               <Icon name="chevronLeft" size={24} />
@@ -288,7 +248,7 @@ export default function Gallery() {
             <button
               type="button"
               className="gl-lb-nav gl-lb-next"
-              onClick={() => { setPlaying(false); step(1); }}
+              onClick={() => step(1)}
               aria-label={t('next')}
             >
               <Icon name="chevronRight" size={24} />
@@ -304,7 +264,7 @@ export default function Gallery() {
                   data-strip={ph.index}
                   data-on={ph.index === active || undefined}
                   className="gl-strip-item"
-                  onClick={() => { setPlaying(false); openAt(ph.index, false); }}
+                  onClick={() => openAt(ph.index)}
                   aria-label={`#${ph.tag}`}
                 >
                   <img src={ph.thumb} alt="" loading="lazy" decoding="async" />
