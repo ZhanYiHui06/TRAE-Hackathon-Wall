@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createT } from '../i18n';
 import { Icon, TopBar } from '../components/ui';
@@ -135,8 +135,6 @@ export default function Gallery() {
     btn?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [active]);
 
-  const leadPhoto = PHOTOS[0];
-  const gridPhotos = useMemo(() => PHOTOS.slice(1), []);
   const current = active !== null ? PHOTOS[active] : null;
 
   return (
@@ -173,39 +171,14 @@ export default function Gallery() {
           </div>
         </header>
 
-        {/* Lead Featured Frame (#01) — full-width uncropped 4:3 */}
-        <section className="gl-hero-wrap" aria-label={t('featuredTag')}>
-          <figure className="gl-hero" onClick={() => openAt(leadPhoto.index)}>
-            <img
-              src={leadPhoto.full}
-              alt={`TRAE on Campus Hackathon #${leadPhoto.tag}`}
-              loading="eager"
-              decoding="async"
-            />
-            <div className="gl-frame-bar">
-              <span className="gl-frame-num mono">{t('featuredTag')}</span>
-              <a
-                className="gl-dl"
-                href={leadPhoto.full}
-                download={leadPhoto.filename}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={t('download')}
-              >
-                <Icon name="download" size={14} />
-                <span>{t('download')}</span>
-              </a>
-            </div>
-          </figure>
-        </section>
-
-        {/* Contact-Sheet Grid (#02..#37 = exact 36 frames: 12×3 desktop / 18×2 tablet) */}
+        {/* Contact-Sheet Grid (#01..#37) */}
         <section className="gl-grid" aria-label={t('title')}>
-          {gridPhotos.map((ph) => (
+          {PHOTOS.map((ph) => (
             <figure className="gl-card" key={ph.tag} onClick={() => openAt(ph.index)}>
               <img
                 src={ph.thumb}
                 alt={`TRAE on Campus Hackathon #${ph.tag}`}
-                loading="lazy"
+                loading={ph.index < 6 ? 'eager' : 'lazy'}
                 decoding="async"
               />
               <div className="gl-frame-bar">
