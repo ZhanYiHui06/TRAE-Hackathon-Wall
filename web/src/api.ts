@@ -69,6 +69,13 @@ async function req<T>(method: string, path: string, auth: Auth = 'none', body?: 
 
 /** multipart upload with progress (fetch has no upload progress, so XHR). */
 function upload<T>(path: string, form: FormData, onProgress?: (ratio: number) => void): Promise<T> {
+  if (import.meta.env.VITE_DEMO) {
+    return import('./demo/install.js').then(async ({ demoUpload }) => {
+      const r = await demoUpload(path, form, authHeader('p').Authorization || '', onProgress);
+      if (r.ok) return r.json as T;
+      throw new ApiError(r.json?.error || `HTTP_${r.status}`, r.json?.message || '', r.status);
+    });
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', path);

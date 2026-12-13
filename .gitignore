@@ -1,1 +1,5 @@
 .DS_Store
+
+# Real event data is archived outside this public repo; never commit it here.
+backup/
+server/data/

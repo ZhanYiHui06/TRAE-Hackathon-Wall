@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:demo": "VITE_DEMO=1 vite --port 5174",
+    "build:demo": "tsc --noEmit && VITE_DEMO=1 vite build --outDir dist-demo"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6"
+    "react-router-dom": "^6.30.6",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
