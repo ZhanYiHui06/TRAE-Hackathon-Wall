@@ -4,7 +4,22 @@ import { createT } from '../i18n';
 import { Icon, TopBar } from '../components/ui';
 import './gallery.css';
 
-const TOTAL_PHOTOS = 36;
+// Real event photos live in backup/data/gallery and are only used when the build opts in
+// (VITE_REAL_GALLERY=1 plus a server serving /gallery-media). Default: placeholder art.
+const DEMO = !import.meta.env.VITE_REAL_GALLERY;
+const TOTAL_PHOTOS = DEMO ? 12 : 36;
+
+/** Abstract placeholder art instead of real event photos (privacy of attendees). */
+function demoArt(i: number, w: number, h: number): string {
+  const hues = [158, 190, 265, 320, 28, 48];
+  const a = hues[i % hues.length]; const b = hues[(i + 2) % hues.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1200 900">`
+    + `<rect width="1200" height="900" fill="hsl(${a} 40% 8%)"/>`
+    + `<circle cx="${300 + (i * 173) % 600}" cy="${250 + (i * 97) % 400}" r="420" fill="hsl(${a} 80% 55%)" fill-opacity=".55"/>`
+    + `<circle cx="${900 - (i * 131) % 600}" cy="${650 - (i * 61) % 400}" r="360" fill="hsl(${b} 85% 60%)" fill-opacity=".45"/>`
+    + `<text x="60" y="840" font-family="ui-monospace,Menlo,monospace" font-size="40" fill="#fff" fill-opacity=".75">DEMO PLACEHOLDER · ${String(i + 1).padStart(2, '0')}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 type PhotoItem = {
   index: number;
@@ -20,8 +35,8 @@ const PHOTOS: PhotoItem[] = Array.from({ length: TOTAL_PHOTOS }, (_, idx) => {
   return {
     index: idx,
     tag: displayTag,
-    thumb: `/gallery-media/thumb/${fileTag}.webp`,
-    full: `/gallery-media/full/${fileTag}.jpg`,
+    thumb: DEMO ? demoArt(idx, 600, 450) : `/gallery-media/thumb/${fileTag}.webp`,
+    full: DEMO ? demoArt(idx, 2400, 1800) : `/gallery-media/full/${fileTag}.jpg`,
     filename: `TRAE-NTU-Hackathon-2026-${displayTag}.jpg`,
   };
 });
@@ -30,7 +45,9 @@ const useL = createT({
   zh: {
     eyebrow: 'EVENT ARCHIVE · 2026.11.28',
     title: '活动现场画廊',
-    lead: 'TRAE on Campus @南通大学 · AI Coding Hackathon 现场高清摄影精选，点击任意照片查看大图或保存高清原图。',
+    lead: DEMO
+      ? '为保护参与者隐私，这里用抽象占位图代替真实现场照片。点击任意图片体验大图浏览。'
+      : 'TRAE on Campus @南通大学 · AI Coding Hackathon 现场高清摄影精选，点击任意照片查看大图或保存高清原图。',
     count: '{n} 张照片',
     toShowcase: '作品展廊',
     download: '保存高清图',
@@ -44,7 +61,9 @@ const useL = createT({
   en: {
     eyebrow: 'EVENT ARCHIVE · NOV 28, 2026',
     title: 'Event Photo Gallery',
-    lead: 'TRAE on Campus @ Nantong University · AI Coding Hackathon official event highlights. Tap any frame to view full-screen or save in HD.',
+    lead: DEMO
+      ? 'Abstract placeholders stand in for the real event photos to protect attendees\' privacy. Tap any frame to try the lightbox.'
+      : 'TRAE on Campus @ Nantong University · AI Coding Hackathon official event highlights. Tap any frame to view full-screen or save in HD.',
     count: '{n} photos',
     toShowcase: 'Showcase',
     download: 'Download HD',
